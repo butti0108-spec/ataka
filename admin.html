@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>lulu SPORTS CONDITIONING SALON 管理画面（試作品）</title>
+<title>lulu SPORTS CONDITIONING SALON 管理画面</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   body { font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif; font-size:16px; color:#222; background:#f4f6f8; line-height:1.6; }
@@ -27,7 +27,7 @@
   /* フォーム */
   label.fl { display:block; font-weight:bold; margin:16px 0 6px; }
   label.fl:first-child { margin-top:4px; }
-  input.fi, textarea.fi { width:100%; padding:13px; font-size:16px; border:2px solid #c9d3dd; border-radius:8px; background:#fff; }
+  input.fi, textarea.fi, select.fi { width:100%; padding:13px; font-size:16px; border:2px solid #c9d3dd; border-radius:8px; background:#fff; }
   textarea.fi { min-height:110px; }
   .req { color:#c0392b; font-size:14px; font-weight:bold; }
   .hidden { display:none; }
@@ -55,6 +55,18 @@
   .btnrow { display:flex; gap:10px; margin-top:12px; }
   .btnrow .btn { flex:1; margin-top:0; }
   .confirm-box { background:#eceff5; border-radius:8px; padding:12px; margin-top:10px; }
+  /* HP編集 */
+  .hp-sec { border:2px solid #d6dee6; border-radius:10px; padding:12px 14px; margin-bottom:12px; background:#fff; }
+  .hp-sec-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .hp-sec-head .nm { font-weight:bold; flex:1; min-width:110px; }
+  .hp-sec-head .btn { width:auto; margin-top:0; padding:8px 14px; }
+  .hp-panel { margin-top:6px; border-top:1px solid #dde4ea; }
+  .hp-row { border:1px dashed #c9d3dd; border-radius:8px; padding:4px 10px 10px; margin-top:10px; }
+  .hp-color { display:flex; gap:10px; align-items:center; margin-top:10px; }
+  .hp-color:first-child { margin-top:2px; }
+  .hp-color-name { width:150px; flex:none; font-size:15px; }
+  .hp-col { width:56px; height:46px; padding:2px; border:2px solid #c9d3dd; border-radius:8px; background:#fff; flex:none; }
+  .hp-color .fi { flex:1; min-width:0; }
   footer { padding:18px 16px 26px; text-align:center; font-size:14px; color:#888; }
 </style>
 </head>
@@ -69,6 +81,7 @@
     <button type="button" id="tab-today" class="active" onclick="showTab('today')">今日の予約</button>
     <button type="button" id="tab-cust" onclick="showTab('cust')">顧客リスト</button>
     <button type="button" id="tab-block" onclick="showTab('block')">ブロック</button>
+    <button type="button" id="tab-hp" onclick="showTab('hp')">HP編集</button>
   </nav>
 
   <!-- ============ 今日の予約 ============ -->
@@ -103,6 +116,17 @@
     <h2 class="sec">ブロック中の一覧</h2>
     <div id="block-list"></div>
     <p class="note hidden" id="block-none" style="margin-top:6px;">今ブロックしている日・時間はありません</p>
+  </main>
+
+  <!-- ============ ホームページ編集 ============ -->
+  <main id="view-hp" class="hidden">
+    <h2 class="sec">ホームページの編集</h2>
+    <p class="note">文章・写真・並び順・色を直して「保存する」を押すと、公開ページ（ホームページ）に反映されます。保存するまでは、公開ページは変わりません。</p>
+    <p class="note" id="hp-status" style="margin-top:6px;">読み込みます…</p>
+    <div id="hp-editor" style="margin-top:12px;"></div>
+    <button class="btn" type="button" id="hp-save-btn" onclick="saveHpContent()">保存する</button>
+    <p class="note" id="hp-saved" style="margin-top:8px;"></p>
+    <a class="btn sub" href="home-v2.html" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;">公開ページで確認する</a>
   </main>
 
   <!-- ============ お客様の詳細（共通・アコーディオン） ============ -->
@@ -143,7 +167,7 @@
   </div>
 
 
-  <footer>試作品（サンプルデータ）<br>表示されているお客様・予約はすべてサンプルです</footer>
+
 </div>
 
 <script>
@@ -174,10 +198,11 @@ function showTab(name){
   currentTab = name;
   stopMic();
   resetDetail();
-  ["today","cust","block"].forEach(t=>{
+  ["today","cust","block","hp"].forEach(t=>{
     document.getElementById("view-"+t).classList.toggle("hidden", t!==name);
     document.getElementById("tab-"+t).classList.toggle("active", t===name);
   });
+  if (name === "hp") loadHpEditor();
   glideToTop();
 }
 let glideTimer = null;
@@ -246,8 +271,38 @@ function renderBookingArea(){
     + '<div class="lb-v">'+bk.time+"〜"+(bk.endTime || endTime(bk.time, co ? co.minutes : 0))+" ／ "+(bk.courseName || (co ? co.name : ""))+'</div>'
     + '<p style="margin-top:4px;">状態：<span id="d-status">'+bk.status+'</span>'
     + (bk.memo ? '<br>ご要望：'+bk.memo : "")+'</p></div>'
-    + '<div id="status-area">'+statusButtonsHtml(bk)+'</div>';
+    + '<div id="status-area">'+statusButtonsHtml(bk)+'</div>'
+    + '<label class="fl" for="admin-memo">管理メモ（お店側の備考・お客様には見えません）</label>'
+    + '<textarea class="fi" id="admin-memo" placeholder="レゼルバから引き継いだメモや、申し送りなど"></textarea>'
+    + '<button class="btn sm" type="button" id="admin-memo-save-btn">管理メモを保存する</button>'
+    + '<p class="note" id="admin-memo-saved" style="margin-top:8px;"></p>';
+  document.getElementById("admin-memo").value = bk.adminMemo || "";
+  document.getElementById("admin-memo-save-btn").onclick = saveAdminMemo;
   wireStatusButtons();
+}
+/* ---- 管理メモの保存（台帳へ送り、成功してから手元のデータへ反映する） ---- */
+let adminMemoBusy = false;
+async function saveAdminMemo(){
+  if (adminMemoBusy || !currentBooking) return;
+  const bk = currentBooking;
+  const btn = document.getElementById("admin-memo-save-btn");
+  const memo = document.getElementById("admin-memo").value;
+  adminMemoBusy = true;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiPost({ action: "saveAdminMemo", bookingId: bk.id, adminMemo: memo });
+    if (res && res.ok){
+      bk.adminMemo = memo;
+      document.getElementById("admin-memo-saved").textContent = "保存しました。";
+      return;
+    }
+    popupForResult(res);
+  } catch(e){
+    popupForException(e);
+  } finally {
+    adminMemoBusy = false;
+    if (btn) btn.disabled = false;
+  }
 }
 function statusButtonsHtml(bk){
   if (bk.status === "確定"){
@@ -470,7 +525,7 @@ function stopMic(){
    （本番の管理画面は店主専用の別デプロイ＋合言葉チェックになる設計で、
    その差し替えは本番設置の段で行う）。
    現在の値は工房アカウントのリハーサル台帳（2026-11-17デプロイ） */
-const API_BASE = 'https://script.google.com/macros/s/AKfycbxIqF1goIJfgqraGuMbucDdHCJDb6sHjQfHoHjMCdcsTzZrdNiXqts-mKnSLKlQzuaH4w/exec';
+const API_BASE = 'https://script.google.com/macros/s/AKfycbzsCeXpwFhpAhbusAc28v2CTYdcihG5Rzk8j8A4kGQrhBX7isJptm7jf73WBQ3VsqDH/exec';
 
 async function apiGet(params){
   const q = Object.keys(params).map(k=>encodeURIComponent(k)+"="+encodeURIComponent(params[k])).join("&");
@@ -495,6 +550,7 @@ async function apiPost(payload){
 const POPUP_RETRY = "うまく受け付けできませんでした。お手数ですが、もう一度お試しください。";
 const POPUP_RETRY_LOAD = "情報を読み込めませんでした。通信環境をご確認のうえ、ページを開き直して、もう一度お試しください。";
 const POPUP_CONTACT = "申し訳ありません。システムの問題が発生しました。お手数ですが、制作者にご連絡ください。";
+const POPUP_FORBIDDEN = "管理者としてログインしていないため表示できません。安宅さんのGoogleアカウントでログインしたブラウザで開いてください。";
 let popupOnClose = null;
 function showErrorPopup(message, onClose){
   let ov = document.getElementById("err-popup");
@@ -520,6 +576,7 @@ function showErrorPopup(message, onClose){
    missing_customer など）＝「本来ありえない状況」として制作者連絡系に寄せる。
    通信失敗だけが「もう一度お試しください」系（apiPost の例外で振り分ける） */
 function popupForResult(res){
+  if (res && res.error === "forbidden"){ showErrorPopup(POPUP_FORBIDDEN); return; }
   showErrorPopup(POPUP_CONTACT);
 }
 function popupForException(e){
@@ -550,7 +607,8 @@ function mapAdminData(d){
     id: b.bookingId, date: b.date, time: b.startTime, endTime: b.endTime || "",
     customerId: b.customerId, courseId: b.courseId, courseName: b.courseName || "",
     price: b.price || 0, status: b.status || "確定", memo: b.memo || "",
-    optsText: b.optionsText || "", optsTotal: b.optionsTotal || 0
+    optsText: b.optionsText || "", optsTotal: b.optionsTotal || 0,
+    adminMemo: b.adminMemo || ""
   }));
   CONFIG = d.config || null;
   BLOCKS = (d.blocks || []).map(b=>({
@@ -561,6 +619,10 @@ function mapAdminData(d){
 async function loadAdmin(){
   try {
     const d = await apiGet({ mode: "admin" });
+    if (d && d.error === "forbidden"){
+      showErrorPopup(POPUP_FORBIDDEN);
+      return;
+    }
     if (!d || !Array.isArray(d.bookings) || !Array.isArray(d.customers) || !Array.isArray(d.courses)){
       showErrorPopup(POPUP_CONTACT);
       return;
@@ -855,6 +917,685 @@ async function removeTimeBlock(id, btn){
   }
 }
 </script>
+<script>
+/* ================= ホームページ編集（台帳「コンテンツ」シート連動） =================
+   管理画面の中だけに置く編集の入口（公開ページには置かない）。
+   読み込みは mode=content、保存は saveContent（管理ガード対象）。
+   台帳にまだ内容が無い時は、下の初期データ（＝今の公開ページの固定文）から始める。
+   保存すると、公開ページは次に開いた時から新しい内容で表示される。 */
+const CONTENT_SEED = {
+ "version": 1,
+ "colors": {
+  "navy": "#1D2C4D",
+  "green": "#2B6555",
+  "beige": "#F7F1E5"
+ },
+ "sections": [
+  {
+   "id": "hero",
+   "visible": true
+  },
+  {
+   "id": "profile",
+   "visible": true
+  },
+  {
+   "id": "cta1",
+   "visible": true
+  },
+  {
+   "id": "reason",
+   "visible": true
+  },
+  {
+   "id": "voice",
+   "visible": true
+  },
+  {
+   "id": "concept",
+   "visible": true
+  },
+  {
+   "id": "menu",
+   "visible": true
+  },
+  {
+   "id": "cta2",
+   "visible": true
+  },
+  {
+   "id": "access",
+   "visible": true
+  },
+  {
+   "id": "blog",
+   "visible": true
+  },
+  {
+   "id": "activities",
+   "visible": true
+  },
+  {
+   "id": "contact",
+   "visible": true
+  },
+  {
+   "id": "footer",
+   "visible": true
+  }
+ ],
+ "texts": {
+  "hero-area": "横浜・金沢文庫",
+  "hero-main": "プロ野球・Jリーグでサポートしていたホンモノのサービスであなたのお体をケアします",
+  "hero-sub": "がんばる毎日にほっとできる場所を はじめての方も安心してお越しください",
+  "hero-btn1": "施術のご予約はこちら",
+  "hero-btn2": "メニューを見る",
+  "profile-h": "代表プロフィール",
+  "profile-name": "安宅 優輔",
+  "profile-shop": "lulu SPORTS CONDITIONING SALON 代表／施術者",
+  "cta1-text": "施術のご予約は、こちらから",
+  "cta1-btn": "施術のご予約はこちら",
+  "reason-h": "スポーツコンディショニング特化型の整体サロン",
+  "voice-h": "お客様の声",
+  "voice-btn": "Googleマップでクチコミを見る",
+  "voice-note": "いただいたクチコミには、一つひとつお返事を書いています。",
+  "concept-h": "整えてから、鍛える",
+  "concept-lead": "トップアスリートしか受けられない測定・ケアを\n一般の方やジュニアも受けられる環境に\nプロの現場の「当たり前」を地域の日常に届け、長く動けるカラダづくりまで一緒に考えます",
+  "method-label": "《ATAKAメソッド》5つの原則",
+  "flow-label": "施術の流れ",
+  "menu-h": "メニュー",
+  "menu-lead": "初めての方は、まず「感動体験トライアルコース（60分）」からお試しください",
+  "menu-note": "※ 鍼も、オプションで対応しております",
+  "cta2-btn": "施術のご予約はこちら",
+  "access-h": "アクセス",
+  "access-btn": "Googleマップで見る",
+  "blog-h": "アスレティックトレーナー\nあたかゆうすけのブログ",
+  "blog-btn": "ブログを読む",
+  "act-h": "その他の活動",
+  "act-p1": "地域では、金沢文庫西口商店会の活動や、金沢区の広報サポーター、地域の清掃活動にも取り組んでいます。",
+  "act-p2": "出張ケアや企業向けサポートのご相談は、下のLINEからどうぞ",
+  "contact-h": "ご相談・お問い合わせ",
+  "contact-lead": "ご予約の相談、施術内容についてのご質問は、LINE公式アカウントへお気軽にどうぞ",
+  "contact-btn": "LINEで問い合わせる",
+  "contact-id": "LINE公式アカウント： @ulg4697j",
+  "contact-note": "お返事は、できるだけ早くお返しするよう心がけています。",
+  "foot-addr": "〒236-0042 神奈川県横浜市金沢区釜利谷東1-24-8 ルンビニー －つながりの庭－ 1F\n金沢文庫駅徒歩10分／駐車場なし",
+  "foot-note": "※ 本ページは試作品（モック）です。掲載内容は制作途中のものを含み、正式公開前にご本人の確認を行います"
+ },
+ "images": {
+  "hero": "",
+  "profile": "",
+  "access": "",
+  "map": ""
+ },
+ "groups": {
+  "quals": [
+   {
+    "text": "アスレティックトレーナー（JSPO-AT）"
+   },
+   {
+    "text": "鍼灸師"
+   },
+   {
+    "text": "トレーニング指導者（JATI-ATI）"
+   }
+  ],
+  "career": [
+   {
+    "period": "2011 – 2014",
+    "text": "大阪体育大学ATroom\n臨床職員"
+   },
+   {
+    "period": "2015",
+    "text": "セレッソ大阪\n（トップチーム兼アカデミー）"
+   },
+   {
+    "period": "2016 – 2017",
+    "text": "オリックス・バファローズ"
+   },
+   {
+    "period": "2018 – 2021",
+    "text": "フリー＆Tokyo2020"
+   },
+   {
+    "period": "2022 – 2024",
+    "text": "横浜DeNAベイスターズ"
+   },
+   {
+    "period": "2025",
+    "text": "lulu SPORTS CONDITIONING SALON\nを横浜・金沢文庫に開業"
+   }
+  ],
+  "reasons": [
+   {
+    "head": "プロスポーツ基準の\n質をあなたへ",
+    "body": "プロ野球、Jリーグ、オリンピックなど\nプロスポーツを10年間の\nサポートの実績"
+   },
+   {
+    "head": "揉む前に、評価する",
+    "body": "姿勢・呼吸・動作を評価し\n原因から改善を目指します\n運動と生活の指導まで\n一貫しています"
+   },
+   {
+    "head": "・完全予約制\n・施術者1人\n・ベッド1台",
+    "body": "担当が毎回同じだから\n体の変化を継続して追えます"
+   }
+  ],
+  "methods": [
+   {
+    "text": "整えてから鍛える"
+   },
+   {
+    "text": "動きを鍛える"
+   },
+   {
+    "text": "アタマを鍛える"
+   },
+   {
+    "text": "科学的根拠に\n基づくアプローチ"
+   },
+   {
+    "text": "ホンモノの追求"
+   }
+  ],
+  "flows": [
+   {
+    "text": "カウンセリング"
+   },
+   {
+    "text": "カラダのチェック"
+   },
+   {
+    "text": "カラダの状態に\n合わせたケア"
+   },
+   {
+    "text": "機能を良くする\nエクササイズ"
+   },
+   {
+    "text": "宿題のご提案"
+   }
+  ],
+  "courses": [
+   {
+    "badge": "まずはここでお試し",
+    "name": "【初めての方にオススメ】感動体験トライアルコース",
+    "time": "60分",
+    "price": "¥9,000",
+    "photo": "",
+    "thumbText": ""
+   },
+   {
+    "badge": "",
+    "name": "個別症状徹底解決コース",
+    "time": "80分",
+    "price": "¥11,000",
+    "photo": "",
+    "thumbText": ""
+   },
+   {
+    "badge": "",
+    "name": "プロアスリート コンディショニング体験コース",
+    "time": "100分",
+    "price": "¥13,000",
+    "photo": "",
+    "thumbText": ""
+   },
+   {
+    "badge": "",
+    "name": "ツライ部分に集中・ポイントケアコース",
+    "time": "40分",
+    "price": "¥6,500",
+    "photo": "",
+    "thumbText": ""
+   },
+   {
+    "badge": "",
+    "name": "only U-23コース",
+    "time": "20分（23歳以下の学生専用・継続の症状のみ対応可能）",
+    "price": "¥3,500",
+    "photo": "",
+    "thumbText": "U-23"
+   }
+  ],
+  "arows": [
+   {
+    "label": "住所",
+    "body": "〒236-0042 神奈川県横浜市金沢区釜利谷東1-24-8\nルンビニー －つながりの庭－ 1F"
+   },
+   {
+    "label": "営業時間",
+    "body": "月・土 10:00～19:00（最終受付18:00）\n水・木 10:00～22:00（最終受付21:00）\n祝日も通常通り営業します\n日曜は月1回程度、特別営業日があります"
+   },
+   {
+    "label": "最寄り駅",
+    "body": "京急本線「金沢文庫駅」西口より徒歩10分\nバス「釜利谷東小学校前」徒歩4分"
+   },
+   {
+    "label": "駐車場",
+    "body": "なし（近隣のコインパーキングをご利用ください）"
+   },
+   {
+    "label": "形式",
+    "body": "完全予約制／ベッド1台／施術者1名／お子様同伴OK"
+   },
+   {
+    "label": "お支払い",
+    "body": "予約時の決済は不要です。当日、店舗でお支払い（現金・クレジットカード可）"
+   }
+  ],
+  "links": [
+   {
+    "label": "スポーツコーチング",
+    "value": "DREAM COACHING登録コーチ",
+    "href": "https://www.dream-coaching.com/coach/n8MD1LWvZp",
+    "wide": false
+   },
+   {
+    "label": "Instagram",
+    "value": "@atakayusuke",
+    "href": "https://www.instagram.com/atakayusuke/",
+    "wide": false
+   },
+   {
+    "label": "Instagram（サロン）",
+    "value": "@lulu_conditioning_salon",
+    "href": "https://www.instagram.com/lulu_conditioning_salon/",
+    "wide": false
+   },
+   {
+    "label": "Facebook",
+    "value": "",
+    "href": "https://www.facebook.com/yusuke.ataka.9",
+    "wide": false
+   },
+   {
+    "label": "その他のリンクはこちら",
+    "value": "lit.link（リンク集）",
+    "href": "https://lit.link/atakayusuke",
+    "wide": true
+   }
+  ]
+ }
+};
+const HP_SECTION_NAMES = {
+  hero: "トップ（ヒーロー）", profile: "代表プロフィール", cta1: "予約バナー①",
+  reason: "選ばれる理由", voice: "お客様の声", concept: "コンセプト",
+  menu: "メニュー", cta2: "予約バナー②", access: "アクセス", blog: "ブログ案内",
+  activities: "その他の活動", contact: "お問い合わせ", footer: "フッター"
+};
+const HP_TEXT_LABELS = {
+  "hero-area": "場所の表示", "hero-main": "トップの見出し", "hero-sub": "見出しの下の文章",
+  "hero-btn1": "予約ボタンの文字", "hero-btn2": "メニューボタンの文字",
+  "profile-h": "見出し", "profile-name": "名前", "profile-shop": "肩書き",
+  "cta1-text": "バナーの文章", "cta1-btn": "ボタンの文字",
+  "reason-h": "キャッチコピー",
+  "voice-h": "見出し", "voice-btn": "ボタンの文字", "voice-note": "ボタンの下の文章",
+  "concept-h": "見出し", "concept-lead": "説明文", "method-label": "メソッドの見出し", "flow-label": "流れの見出し",
+  "menu-h": "見出し", "menu-lead": "おすすめの案内文", "menu-note": "注意書き",
+  "cta2-btn": "ボタンの文字",
+  "access-h": "見出し", "access-btn": "地図ボタンの文字",
+  "blog-h": "見出し", "blog-btn": "ボタンの文字",
+  "act-h": "見出し", "act-p1": "文章①", "act-p2": "文章②",
+  "contact-h": "見出し", "contact-lead": "案内文", "contact-btn": "LINEボタンの文字",
+  "contact-id": "LINE IDの表示", "contact-note": "お返事についての文章",
+  "foot-addr": "住所", "foot-note": "フッターの注意書き"
+};
+const HP_SECTION_TEXTS = {
+  hero: ["hero-area", "hero-main", "hero-sub", "hero-btn1", "hero-btn2"],
+  profile: ["profile-h", "profile-name", "profile-shop"],
+  cta1: ["cta1-text", "cta1-btn"],
+  reason: ["reason-h"],
+  voice: ["voice-h", "voice-btn", "voice-note"],
+  concept: ["concept-h", "concept-lead", "method-label", "flow-label"],
+  menu: ["menu-h", "menu-lead", "menu-note"],
+  cta2: ["cta2-btn"],
+  access: ["access-h", "access-btn"],
+  blog: ["blog-h", "blog-btn"],
+  activities: ["act-h", "act-p1", "act-p2"],
+  contact: ["contact-h", "contact-lead", "contact-btn", "contact-id", "contact-note"],
+  footer: ["foot-addr", "foot-note"]
+};
+const HP_SECTION_PHOTOS = {
+  hero: [["hero", "トップ写真"]],
+  profile: [["profile", "プロフィール写真"]],
+  access: [["access", "サロンの写真"], ["map", "駅からの道順のイラスト"]]
+};
+const HP_SECTION_GROUPS = {
+  profile: ["quals", "career"], reason: ["reasons"], concept: ["methods", "flows"],
+  menu: ["courses"], access: ["arows"], activities: ["links"]
+};
+const HP_GROUP_LABELS = {
+  quals: "資格", career: "経歴", reasons: "選ばれる理由（カード）",
+  methods: "ATAKAメソッドの項目", flows: "施術の流れの項目",
+  courses: "コース一覧", arows: "アクセス表", links: "リンク集"
+};
+const HP_GROUP_FIELDS = {
+  quals: [{ k: "text", label: "資格" }],
+  career: [{ k: "period", label: "期間" }, { k: "text", label: "内容", area: 1 }],
+  reasons: [{ k: "head", label: "見出し" }, { k: "body", label: "本文", area: 1 }],
+  methods: [{ k: "text", label: "項目" }],
+  flows: [{ k: "text", label: "項目" }],
+  courses: [{ k: "badge", label: "バッジ（空欄なら無し）" }, { k: "name", label: "コース名" },
+            { k: "time", label: "時間の表示" }, { k: "price", label: "料金の表示" },
+            { k: "photo", label: "写真URL（空欄なら下の文字を表示）" },
+            { k: "thumbText", label: "写真が無い時の丸い文字" }],
+  arows: [{ k: "label", label: "項目名" }, { k: "body", label: "内容", area: 1 }],
+  links: [{ k: "label", label: "表示名" }, { k: "value", label: "補足（アカウント名など）" },
+          { k: "href", label: "リンク先URL" }]
+};
+/* 写真プール（リポジトリ内の assets/ から選ぶ。URLを直接書いてもよい） */
+const HP_PHOTO_POOL = [
+  "assets/blog_hero_img4767.jpeg", "assets/blog_img4831.jpg", "assets/blog_portrait_ataka.jpg",
+  "assets/blog_service_bodymente.jpeg", "assets/blog_service_conditioning.jpg",
+  "assets/blog_service_fatigue.jpg", "assets/blog_service_recovery.jpg",
+  "assets/blog_service_seitai.jpg", "assets/blog_service_shinkyu.jpeg",
+  "assets/blog_service_sleep.jpg", "assets/blog_service_training.jpg",
+  "assets/dreamcoaching_portrait.jpg",
+  "assets/hpb_main1_C056092803.jpg", "assets/hpb_main2_C056093319.jpg", "assets/hpb_main3_C064009347.jpg",
+  "assets/hpb_mood1_C063058245.jpg", "assets/hpb_mood2_C063058466.jpg", "assets/hpb_mood3_C052475251.jpg",
+  "assets/hpb_portrait_C056727474.jpg", "assets/hpb_staff_portrait_C056889957.jpg"
+];
+const HP_EXTRA_TYPES = {
+  notice: "お知らせ型（見出し＋文章）", photo: "写真と文章型", text: "文章だけ型",
+  contact: "住所・連絡先型", photos: "写真複数枚型（最大3枚）"
+};
+const HP_COLOR_LABELS = { navy: "メインカラー（紺）", green: "サブカラー（緑）", beige: "背景色（ベージュ）" };
+
+let HP = null;
+let HP_LOADED = false;
+let hpBusy = false;
+let hpUidSeq = 0;
+
+function hpEsc(s){
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+/* 台帳の内容に欠けたキーがあっても、初期データで補って編集を始められる形にする */
+function hpNormalize(c){
+  const seed = CONTENT_SEED;
+  const out = JSON.parse(JSON.stringify(seed));
+  if (!c || typeof c !== "object") return out;
+  if (c.colors) Object.keys(seed.colors).forEach(k=>{ if (c.colors[k]) out.colors[k] = c.colors[k]; });
+  if (c.texts) Object.keys(seed.texts).forEach(k=>{ if (c.texts[k] != null) out.texts[k] = String(c.texts[k]); });
+  if (c.images) Object.keys(seed.images).forEach(k=>{ if (c.images[k] != null) out.images[k] = String(c.images[k]); });
+  if (c.groups) Object.keys(seed.groups).forEach(k=>{ if (Array.isArray(c.groups[k])) out.groups[k] = c.groups[k]; });
+  if (Array.isArray(c.sections) && c.sections.length){
+    const known = {};
+    out.sections = c.sections.filter(e=>e && e.id).map(e=>{
+      const base = { id: e.id, visible: e.visible !== false };
+      if (e.type){
+        base.type = e.type; base.title = e.title || ""; base.body = e.body || "";
+        base.image = e.image || ""; base.image2 = e.image2 || ""; base.image3 = e.image3 || "";
+      }
+      known[e.id] = true;
+      return base;
+    });
+    seed.sections.forEach(s=>{ if (!known[s.id]) out.sections.push({ id: s.id, visible: true }); });
+  }
+  return out;
+}
+async function loadHpEditor(){
+  if (HP_LOADED) return;
+  HP_LOADED = true;
+  const status = document.getElementById("hp-status");
+  try {
+    const d = await apiGet({ mode: "content" });
+    if (d && d.ok && d.hasContent && d.content){
+      HP = hpNormalize(d.content);
+      status.textContent = "台帳に保存されている内容を表示しています。";
+    } else {
+      HP = hpNormalize(null);
+      status.textContent = "まだ台帳に保存されていません。今の公開ページと同じ内容を表示しています（保存すると台帳に入ります）。";
+    }
+  } catch(e){
+    HP = hpNormalize(null);
+    status.textContent = "台帳から読み込めませんでした。今の公開ページと同じ内容を表示しています。";
+  }
+  renderHpEditor();
+}
+function hpFieldHtml(key, value){
+  const label = HP_TEXT_LABELS[key] || key;
+  const v = value == null ? "" : String(value);
+  if (v.indexOf("\n") >= 0 || v.length > 30){
+    return '<label class="fl">' + hpEsc(label) + '</label>'
+      + '<textarea class="fi" data-hp-text="' + key + '" rows="3">' + hpEsc(v) + "</textarea>";
+  }
+  return '<label class="fl">' + hpEsc(label) + '</label>'
+    + '<input class="fi" type="text" data-hp-text="' + key + '" value="' + hpEsc(v) + '">';
+}
+function hpPhotoHtml(key, label, value){
+  let opts = '<option value="">写真プールから選ぶ（選ぶとURLが入ります）</option>';
+  HP_PHOTO_POOL.forEach(u=>{ opts += '<option value="' + hpEsc(u) + '">' + hpEsc(u.replace("assets/", "")) + "</option>"; });
+  return '<label class="fl">' + hpEsc(label) + "（URL）</label>"
+    + '<input class="fi" type="text" data-hp-image="' + key + '" value="' + hpEsc(value || "") + '" placeholder="空欄なら今の写真のまま">'
+    + '<select class="fi" data-hp-pool="' + key + '" onchange="hpPoolPick(\'' + key + "')\" style=\"margin-top:8px;\">" + opts + "</select>";
+}
+function hpPoolPick(key){
+  const sel = document.querySelector('[data-hp-pool="' + key + '"]');
+  const inp = document.querySelector('[data-hp-image="' + key + '"]');
+  if (sel && inp && sel.value) inp.value = sel.value;
+}
+function hpGroupHtml(name){
+  const fields = HP_GROUP_FIELDS[name] || [];
+  const rows = (HP.groups && HP.groups[name]) || [];
+  let h = '<label class="fl">' + hpEsc(HP_GROUP_LABELS[name] || name) + '</label>'
+    + '<div data-hp-group="' + name + '">';
+  rows.forEach(row=>{
+    h += '<div class="hp-row" data-hp-grow>';
+    fields.forEach(f=>{
+      const v = row[f.k] == null ? "" : String(row[f.k]);
+      h += '<label class="fl">' + hpEsc(f.label) + "</label>";
+      if (f.area){
+        h += '<textarea class="fi" data-hp-gf="' + f.k + '" rows="2">' + hpEsc(v) + "</textarea>";
+      } else {
+        h += '<input class="fi" type="text" data-hp-gf="' + f.k + '" value="' + hpEsc(v) + '">';
+      }
+    });
+    if (name === "links"){
+      h += '<label class="note" style="display:block;margin-top:10px;">'
+        + '<input type="checkbox" data-hp-gwide' + (row.wide ? " checked" : "") + "> 横幅いっぱいに表示する</label>";
+    }
+    h += '<div class="btnrow"><label class="note" style="flex:1;">'
+      + '<input type="checkbox" data-hp-goff' + (row.off ? " checked" : "") + "> この行は表示しない</label>"
+      + '<button class="btn sub sm" type="button" style="width:auto;flex:none;" onclick="hpDeleteGroupRow(this)">この行を削除</button></div>';
+    h += "</div>";
+  });
+  h += '<button class="btn sub sm" type="button" onclick="hpAddGroupRow(\'' + name + "')\">行を追加する</button></div>";
+  return h;
+}
+function hpExtraFieldsHtml(entry){
+  let h = "";
+  if (entry.type !== "text"){
+    h += '<label class="fl">見出し</label>'
+      + '<input class="fi" type="text" data-hp-xtitle value="' + hpEsc(entry.title || "") + '">';
+  }
+  h += '<label class="fl">文章</label>'
+    + '<textarea class="fi" data-hp-xbody rows="3">' + hpEsc(entry.body || "") + "</textarea>";
+  if (entry.type === "photo"){
+    h += '<label class="fl">写真（URL）</label>'
+      + '<input class="fi" type="text" data-hp-ximage value="' + hpEsc(entry.image || "") + '">';
+  }
+  if (entry.type === "photos"){
+    ["image", "image2", "image3"].forEach((k, i)=>{
+      h += '<label class="fl">写真' + (i + 1) + "（URL）</label>"
+        + '<input class="fi" type="text" data-hp-x' + k + ' value="' + hpEsc(entry[k] || "") + '">';
+    });
+  }
+  return h;
+}
+function renderHpEditor(){
+  const box = document.getElementById("hp-editor");
+  if (!box || !HP) return;
+  let h = "";
+  /* 色 */
+  h += '<h2 class="sec">ページ全体の色</h2><div class="hp-sec">';
+  Object.keys(HP_COLOR_LABELS).forEach(k=>{
+    const v = HP.colors[k] || "#000000";
+    h += '<div class="hp-color"><span class="hp-color-name">' + hpEsc(HP_COLOR_LABELS[k]) + "</span>"
+      + '<input type="color" class="hp-col" data-hp-color="' + k + '" value="' + hpEsc(v) + '">'
+      + '<input class="fi" type="text" data-hp-color-text="' + k + '" value="' + hpEsc(v) + '"></div>';
+  });
+  h += "</div>";
+  /* 追加 */
+  let typeOpts = "";
+  Object.keys(HP_EXTRA_TYPES).forEach(t=>{ typeOpts += '<option value="' + t + '">' + hpEsc(HP_EXTRA_TYPES[t]) + "</option>"; });
+  h += '<h2 class="sec">セクションの追加</h2><div class="hp-sec">'
+    + '<select class="fi" id="hp-add-type">' + typeOpts + "</select>"
+    + '<button class="btn sub sm" type="button" onclick="hpAddSection()">この型でセクションを追加する</button>'
+    + '<p class="note" style="margin-top:8px;">追加したセクションは一番下に入ります。↑↓で場所を移せます。</p></div>';
+  /* セクション一覧 */
+  h += '<h2 class="sec">セクション（上から順に表示されます）</h2>';
+  HP.sections.forEach(entry=>{
+    const isExtra = !!entry.type;
+    const name = isExtra ? (HP_EXTRA_TYPES[entry.type] || entry.type)
+                         : (HP_SECTION_NAMES[entry.id] || entry.id);
+    h += '<div class="hp-sec" data-hp-sec="' + hpEsc(entry.id) + '">'
+      + '<div class="hp-sec-head"><span class="nm">' + hpEsc(name) + "</span>"
+      + '<label class="note"><input type="checkbox" data-hp-vis' + (entry.visible === false ? "" : " checked") + "> 表示</label>"
+      + '<button class="btn sub sm" type="button" onclick="hpMoveSection(\'' + hpEsc(entry.id) + "',-1)\">↑</button>"
+      + '<button class="btn sub sm" type="button" onclick="hpMoveSection(\'' + hpEsc(entry.id) + "',1)\">↓</button>"
+      + (isExtra ? '<button class="btn sub sm" type="button" onclick="hpDeleteSection(\'' + hpEsc(entry.id) + "')\">削除</button>" : "")
+      + '</div><div class="hp-panel">';
+    if (isExtra){
+      h += hpExtraFieldsHtml(entry);
+    } else {
+      (HP_SECTION_TEXTS[entry.id] || []).forEach(key=>{ h += hpFieldHtml(key, HP.texts[key]); });
+      (HP_SECTION_PHOTOS[entry.id] || []).forEach(pair=>{ h += hpPhotoHtml(pair[0], pair[1], HP.images[pair[0]]); });
+      (HP_SECTION_GROUPS[entry.id] || []).forEach(gname=>{ h += hpGroupHtml(gname); });
+    }
+    h += "</div></div>";
+  });
+  box.innerHTML = h;
+  /* 色の連動（カラーピッカー⇔16進テキスト） */
+  box.querySelectorAll("[data-hp-color]").forEach(inp=>{
+    inp.addEventListener("input", ()=>{
+      const t = box.querySelector('[data-hp-color-text="' + inp.dataset.hpColor + '"]');
+      if (t) t.value = inp.value;
+    });
+  });
+  box.querySelectorAll("[data-hp-color-text]").forEach(inp=>{
+    inp.addEventListener("input", ()=>{
+      const v = inp.value.trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(v)){
+        const c = box.querySelector('[data-hp-color="' + inp.dataset.hpColorText + '"]');
+        if (c) c.value = v;
+      }
+    });
+  });
+}
+/* 画面の入力を全部拾って、コンテンツの形に戻す（並び順はDOMの並び＝表示順） */
+function collectHp(){
+  const out = JSON.parse(JSON.stringify(HP));
+  document.querySelectorAll("[data-hp-color-text]").forEach(inp=>{
+    const v = inp.value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) out.colors[inp.dataset.hpColorText] = v;
+  });
+  out.sections = [];
+  document.querySelectorAll("[data-hp-sec]").forEach(secEl=>{
+    const id = secEl.dataset.hpSec;
+    const vis = secEl.querySelector("[data-hp-vis]");
+    const entry = { id: id, visible: vis ? vis.checked : true };
+    const prev = (HP.sections || []).find(e=>e.id === id);
+    if (prev && prev.type){
+      entry.type = prev.type;
+      const t = secEl.querySelector("[data-hp-xtitle]"); if (t) entry.title = t.value;
+      const b = secEl.querySelector("[data-hp-xbody]"); if (b) entry.body = b.value;
+      ["image", "image2", "image3"].forEach(k=>{
+        const inp = secEl.querySelector("[data-hp-x" + k + "]");
+        if (inp) entry[k] = inp.value.trim();
+      });
+    }
+    out.sections.push(entry);
+  });
+  document.querySelectorAll("[data-hp-text]").forEach(inp=>{ out.texts[inp.dataset.hpText] = inp.value; });
+  document.querySelectorAll("[data-hp-image]").forEach(inp=>{ out.images[inp.dataset.hpImage] = inp.value.trim(); });
+  document.querySelectorAll("[data-hp-group]").forEach(gEl=>{
+    const name = gEl.dataset.hpGroup;
+    const fields = HP_GROUP_FIELDS[name] || [];
+    const rows = [];
+    gEl.querySelectorAll("[data-hp-grow]").forEach(rowEl=>{
+      const row = {};
+      fields.forEach(f=>{
+        const inp = rowEl.querySelector('[data-hp-gf="' + f.k + '"]');
+        row[f.k] = inp ? inp.value : "";
+      });
+      if (name === "links"){
+        const w = rowEl.querySelector("[data-hp-gwide]");
+        row.wide = w ? w.checked : false;
+      }
+      const off = rowEl.querySelector("[data-hp-goff]");
+      if (off && off.checked) row.off = true;
+      rows.push(row);
+    });
+    out.groups[name] = rows;
+  });
+  return out;
+}
+function hpMoveSection(id, dir){
+  HP = collectHp();
+  const i = HP.sections.findIndex(e=>e.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= HP.sections.length) return;
+  const t = HP.sections[i]; HP.sections[i] = HP.sections[j]; HP.sections[j] = t;
+  renderHpEditor();
+}
+function hpDeleteSection(id){
+  HP = collectHp();
+  HP.sections = HP.sections.filter(e=>e.id !== id);
+  renderHpEditor();
+}
+function hpAddSection(){
+  HP = collectHp();
+  const type = document.getElementById("hp-add-type").value;
+  hpUidSeq++;
+  const id = "x" + Date.now().toString(36) + hpUidSeq;
+  HP.sections.push({ id: id, type: type, visible: true, title: "", body: "", image: "", image2: "", image3: "" });
+  renderHpEditor();
+}
+function hpAddGroupRow(name){
+  HP = collectHp();
+  const row = {};
+  (HP_GROUP_FIELDS[name] || []).forEach(f=>{ row[f.k] = ""; });
+  if (name === "links") row.wide = false;
+  if (!Array.isArray(HP.groups[name])) HP.groups[name] = [];
+  HP.groups[name].push(row);
+  renderHpEditor();
+}
+function hpDeleteGroupRow(btn){
+  const rowEl = btn.closest("[data-hp-grow]");
+  const gEl = btn.closest("[data-hp-group]");
+  if (!rowEl || !gEl) return;
+  const name = gEl.dataset.hpGroup;
+  const idx = Array.prototype.indexOf.call(gEl.querySelectorAll("[data-hp-grow]"), rowEl);
+  HP = collectHp();
+  HP.groups[name].splice(idx, 1);
+  renderHpEditor();
+}
+async function saveHpContent(){
+  if (hpBusy || !HP) return;
+  const btn = document.getElementById("hp-save-btn");
+  const saved = document.getElementById("hp-saved");
+  HP = collectHp();
+  hpBusy = true;
+  if (btn) btn.disabled = true;
+  if (saved) saved.textContent = "";
+  try {
+    const res = await apiPost({ action: "saveContent", content: HP });
+    if (res && res.ok){
+      if (saved) saved.textContent = "保存しました。公開ページを開くと、新しい内容で表示されます。";
+      const status = document.getElementById("hp-status");
+      if (status) status.textContent = "台帳に保存されている内容を表示しています。";
+      return;
+    }
+    popupForResult(res);
+  } catch(e){
+    popupForException(e);
+  } finally {
+    hpBusy = false;
+    if (btn) btn.disabled = false;
+  }
+}
+</script>
+
 <script>
 loadAdmin();
 </script>
