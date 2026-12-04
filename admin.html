@@ -52,6 +52,9 @@
   .mic:disabled { background:#b9c6d2; }
   .remind { border:2px dashed #1D2C4D; border-radius:10px; padding:14px; background:#fbfcfe; }
   .remind .mail { background:#fff; border:1px solid #d6dee6; border-radius:8px; padding:12px; margin-top:10px; }
+  .btnrow { display:flex; gap:10px; margin-top:12px; }
+  .btnrow .btn { flex:1; margin-top:0; }
+  .confirm-box { background:#eceff5; border-radius:8px; padding:12px; margin-top:10px; }
   footer { padding:18px 16px 26px; text-align:center; font-size:14px; color:#888; }
 </style>
 </head>
@@ -65,6 +68,7 @@
   <nav class="tabs">
     <button type="button" id="tab-today" class="active" onclick="showTab('today')">今日の予約</button>
     <button type="button" id="tab-cust" onclick="showTab('cust')">顧客リスト</button>
+    <button type="button" id="tab-block" onclick="showTab('block')">ブロック</button>
   </nav>
 
   <!-- ============ 今日の予約 ============ -->
@@ -84,19 +88,54 @@
     <p class="note hidden" id="cust-noresult" style="margin-top:6px;">該当するお客様がいません</p>
   </main>
 
+  <!-- ============ ブロック（予約を止める） ============ -->
+  <main id="view-block" class="hidden">
+    <h2 class="sec">予約を止める（ブロック）</h2>
+    <p class="note">日付を選んでボタンを押すだけで、その日・その時間は予約が入らなくなります。予約を入れる必要はありません。</p>
+    <label class="fl" for="block-date">日付</label>
+    <input class="fi" id="block-date" type="date">
+    <button class="btn" type="button" id="closed-add-btn" onclick="addClosedDay()">この日を終日ブロック</button>
+    <label class="fl" for="block-start">開始</label>
+    <input class="fi" id="block-start" type="time">
+    <label class="fl" for="block-end">終了</label>
+    <input class="fi" id="block-end" type="time">
+    <button class="btn sub" type="button" id="block-add-btn" onclick="addTimeBlock()">この時間をブロック</button>
+    <h2 class="sec">ブロック中の一覧</h2>
+    <div id="block-list"></div>
+    <p class="note hidden" id="block-none" style="margin-top:6px;">今ブロックしている日・時間はありません</p>
+  </main>
+
   <!-- ============ お客様の詳細（共通・アコーディオン） ============ -->
   <div id="detail-acc" class="acc">
     <div class="acc-inner">
       <h2 class="sec">お客様の詳細</h2>
       <div class="detail">
         <div id="detail-body"></div>
+        <div id="booking-area"></div>
+        <button class="btn sub sm" type="button" id="cust-edit-open" onclick="openCustEdit()">基本情報を編集する</button>
+        <div id="cust-edit" class="hidden">
+          <label class="fl" for="f-name">お名前</label>
+          <input class="fi" id="f-name" type="text">
+          <label class="fl" for="f-kana">カナ</label>
+          <input class="fi" id="f-kana" type="text">
+          <label class="fl" for="f-tel">電話番号</label>
+          <input class="fi" id="f-tel" type="tel">
+          <label class="fl" for="f-mail">メールアドレス</label>
+          <input class="fi" id="f-mail" type="email">
+          <label class="fl" for="f-profile">プロフィール</label>
+          <textarea class="fi" id="f-profile"></textarea>
+          <div class="btnrow">
+            <button class="btn sm" type="button" id="cust-save-btn" onclick="saveCustomer()">保存する</button>
+            <button class="btn sub sm" type="button" onclick="closeCustEdit()">編集をやめる</button>
+          </div>
+        </div>
         <label class="fl" for="karte-memo">カルテ（メモ）</label>
         <textarea class="fi" id="karte-memo" placeholder="施術内容・状態・次回の注意点など"></textarea>
         <div class="mic-row">
           <button class="mic" id="mic-btn" type="button">🎤 マイクで入力</button>
           <span class="note" id="mic-status">ボタンを押して話すと、声が文字になってメモに入ります。</span>
         </div>
-        <button class="btn sm" type="button" onclick="saveKarte()">カルテを保存する（試作品のため保存は仮動作です）</button>
+        <button class="btn sm" type="button" id="karte-save-btn" onclick="saveKarte()">カルテを保存する</button>
         <p class="note" id="karte-saved" style="margin-top:8px;"></p>
         <button class="btn sub sm" type="button" onclick="closeDetail()">← 一覧に戻る</button>
       </div>
@@ -108,44 +147,13 @@
 </div>
 
 <script>
-/* ================= データ（後でスプレッドシート連携に差し替え可能な構造） ================= */
-const COURSES = [
-  { id:"c1", name:"プロアスリート コンディショニング体験コース", minutes:100, price:13000, approval:false },
-  { id:"c2", name:"個別症状徹底解決コース", minutes:80, price:11000, approval:false },
-  { id:"c3", name:"感動体験トライアルコース", minutes:60, price:9000, approval:false },
-  { id:"c4", name:"ツライ部分に集中・ポイントケアコース", minutes:50, price:6500, approval:false },
-  { id:"c5", name:"only U-23コース", minutes:20, price:3500, approval:false },
-  { id:"c6", name:"美容鍼 プレミアム 100本", minutes:50, price:16000, approval:false },
-  { id:"c7", name:"美容鍼 スタンダード 50本", minutes:40, price:11000, approval:false },
-  { id:"c8", name:"美容鍼 トライアル 20本", minutes:30, price:5500, approval:false },
-  { id:"c9", name:"リカバリーコンプレッションブーツ（Normatec）", minutes:20, price:3000, approval:false }
-];
-const CUSTOMERS = [
-  { id:"u1", name:"山田花子（サンプル）", kana:"ヤマダハナコ", tel:"090-0000-1111", mail:"hanako@example.jp",
-    profile:"会社員。デスクワーク中心。慢性的に首・肩が重い。月1回ペース希望。",
-    karte:"首肩まわりの緊張が強い。施術後は可動域が広がったと実感あり。次回は骨盤まわりも確認。",
-    visits:[ {date:"2026-10-08", courseId:"c4"}, {date:"2026-09-10", courseId:"c4"}, {date:"2026-08-12", courseId:"c2"} ] },
-  { id:"u2", name:"佐藤健一（サンプル）", kana:"サトウケンイチ", tel:"090-0000-2222", mail:"kenichi@example.jp",
-    profile:"週末にランニング。腰の張りが出やすい。大会前の調整で来店。",
-    karte:"腰椎まわりの張り。左側がやや強い。走り方の癖も確認済み。次回は足首も見る。",
-    visits:[ {date:"2026-10-22", courseId:"c2"}, {date:"2026-09-25", courseId:"c1"} ] },
-  { id:"u3", name:"鈴木美香（サンプル）", kana:"スズキミカ", tel:"090-0000-3333", mail:"mika@example.jp",
-    profile:"子育て中。抱っこで腕と腰に負担。ポイントケアコースを平日に利用。",
-    karte:"右腕の疲労と腰の重さ。本人はポイントケアで十分に楽になるとのこと。",
-    visits:[ {date:"2026-10-29", courseId:"c4"}, {date:"2026-10-15", courseId:"c4"} ] },
-  { id:"u4", name:"田中翔太（サンプル）", kana:"タナカショウタ", tel:"090-0000-4444", mail:"shota@example.jp",
-    profile:"学生アスリート（サッカー）。練習後のケアと怪我予防。",
-    karte:"太もも裏の張り。体験コースで全身調整＋自宅エクササイズ提案済み。",
-    visits:[ {date:"2026-10-30", courseId:"c1"} ] }
-];
-/* 今日の予約サンプル（日付は表示時に「今日」へ差し替える） */
-const BOOKINGS = [
-  { time:"10:00", customerId:"u1", courseId:"c4", opts:[["鍼治療（BODY）",2000]] },
-  { time:"11:30", customerId:"u2", courseId:"c2" },
-  { time:"14:00", customerId:"u3", courseId:"c4" },
-  { time:"16:00", customerId:"u4", courseId:"c1", opts:[["【治療効果持続】ホームケア・セルフエクササイズ指導《宿題》提案",1000]] },
-  { time:"18:30", customerId:"u1", courseId:"c2" }
-];
+/* ================= データ（台帳が正本。起動時に mode=admin で読み込んで入れる） ================= */
+let COURSES = [];
+let CUSTOMERS = [];
+let BOOKINGS = [];
+let CONFIG = null;
+let BLOCKS = [];       /* 時間帯ブロック（mode=admin の blocks） */
+let CLOSED_DATES = []; /* 終日ブロック＝臨時休業日（config.closedDates） */
 
 /* ================= 共通ユーティリティ ================= */
 const DOW = ["日","月","火","水","木","金","土"];
@@ -166,7 +174,7 @@ function showTab(name){
   currentTab = name;
   stopMic();
   resetDetail();
-  ["today","cust"].forEach(t=>{
+  ["today","cust","block"].forEach(t=>{
     document.getElementById("view-"+t).classList.toggle("hidden", t!==name);
     document.getElementById("tab-"+t).classList.toggle("active", t===name);
   });
@@ -187,22 +195,116 @@ function glideToTop(){
 }
 
 /* ================= 管理画面 ================= */
+function bookingById(id){ return BOOKINGS.find(b=>b.id===id); }
+function visitCourse(v){ return v && v.courseId ? courseById(v.courseId) : null; }
+function visitCourseName(v){ const co = visitCourse(v); return co ? co.name : (v.courseName || ""); }
+/* カルテの記入対象：予約から開いた時はその予約のカルテ、顧客から開いた時は前回の来店のカルテ */
+function karteVisit(){
+  const cu = currentCust;
+  if (!cu) return null;
+  if (currentBooking){
+    return cu.visits.find(v=>v.bookingId === currentBooking.id) || null;
+  }
+  return cu.visits[0] || null;
+}
+function renderDetailBody(){
+  const cu = currentCust;
+  if (!cu) return;
+  const last = cu.visits[0];
+  let html = '<div style="font-size:18px;font-weight:bold;">'+cu.name+'</div>'
+    + '<p style="margin-top:6px;">電話：'+cu.tel+'<br>メール：'+cu.mail+'<br>プロフィール：'+cu.profile+'</p>';
+  if (last){
+    const lc = visitCourse(last);
+    html += '<div class="lastbox"><div class="lb-t">▼ 前回の施術（これが一番上に見えます）</div>'
+      + '<div class="lb-v">'+last.date.replace(/-/g,"/")+" ／ "+visitCourseName(last)+(lc ? "（"+lc.minutes+"分）" : "")+'</div></div>';
+  }
+  html += '<div style="font-weight:bold;margin-bottom:4px;">来店履歴</div>';
+  cu.visits.forEach(v=>{
+    const co = visitCourse(v);
+    html += '<div class="hist"><span class="hd">'+v.date.replace(/-/g,"/")+'</span>　'+visitCourseName(v)
+      + (co ? "（"+co.minutes+"分／"+fmtPrice(co.price)+"）" : "")+'</div>';
+  });
+  document.getElementById("detail-body").innerHTML = html;
+  renderBookingArea();
+  /* 編集フォームには今の値を入れておく（開くたびに最新の値で始める） */
+  document.getElementById("f-name").value = cu.name || "";
+  document.getElementById("f-kana").value = cu.kana || "";
+  document.getElementById("f-tel").value = cu.tel || "";
+  document.getElementById("f-mail").value = cu.mail || "";
+  document.getElementById("f-profile").value = cu.profile || "";
+  closeCustEdit();
+  const kv = karteVisit();
+  document.getElementById("karte-memo").value = kv ? (kv.memo || "") : (currentBooking ? "" : (cu.karte || ""));
+  document.getElementById("karte-saved").textContent = "";
+}
+function renderBookingArea(){
+  const area = document.getElementById("booking-area");
+  const bk = currentBooking;
+  if (!bk){ area.innerHTML = ""; return; }
+  const co = courseById(bk.courseId);
+  area.innerHTML = '<div class="lastbox"><div class="lb-t">▼ この予約</div>'
+    + '<div class="lb-v">'+bk.time+"〜"+(bk.endTime || endTime(bk.time, co ? co.minutes : 0))+" ／ "+(bk.courseName || (co ? co.name : ""))+'</div>'
+    + '<p style="margin-top:4px;">状態：<span id="d-status">'+bk.status+'</span>'
+    + (bk.memo ? '<br>ご要望：'+bk.memo : "")+'</p></div>'
+    + '<div id="status-area">'+statusButtonsHtml(bk)+'</div>';
+  wireStatusButtons();
+}
+function statusButtonsHtml(bk){
+  if (bk.status === "確定"){
+    return '<div class="btnrow"><button class="btn sm" type="button" data-act="done">来店済みにする</button>'
+      + '<button class="btn sub sm" type="button" data-act="cancel-ask">キャンセルする</button></div>';
+  }
+  if (bk.status === "来店済み"){
+    return '<div class="btnrow"><button class="btn sub sm" type="button" data-act="revert">確定に戻す（来店済みを取り消す）</button></div>';
+  }
+  return '<div class="btnrow"><button class="btn sub sm" type="button" data-act="revert">確定に戻す（キャンセルを取り消す）</button></div>';
+}
+function wireStatusButtons(){
+  const area = document.getElementById("status-area");
+  if (!area) return;
+  area.querySelectorAll("button").forEach(btn=>{
+    btn.onclick = ()=>{
+      const bk = currentBooking;
+      if (!bk) return;
+      const act = btn.dataset.act;
+      if (act === "cancel-ask"){
+        area.innerHTML = '<div class="confirm-box"><p>この予約をキャンセルしますか？<br>キャンセルすると、その時間の枠は空きに戻ります。</p>'
+          + '<div class="btnrow"><button class="btn sm" type="button" data-act="cancel-do">キャンセルを確定する</button>'
+          + '<button class="btn sub sm" type="button" data-act="cancel-back">やめる</button></div></div>';
+        wireStatusButtons();
+        return;
+      }
+      if (act === "cancel-back"){
+        area.innerHTML = statusButtonsHtml(bk);
+        wireStatusButtons();
+        return;
+      }
+      const next = act === "done" ? "来店済み" : act === "cancel-do" ? "キャンセル" : "確定";
+      changeStatus(next);
+    };
+  });
+}
 function renderAdmin(){
   const today = new Date();
   document.getElementById("today-label").textContent = fmtDate(today)+" のご予約です。";
   const box = document.getElementById("today-list");
   box.innerHTML = "";
   BOOKINGS.slice().sort((a,b)=>a.time<b.time?-1:1).forEach(bk=>{
-    const cu = custById(bk.customerId), co = courseById(bk.courseId);
+    const cu = custById(bk.customerId);
+    if (!cu) return;
+    const co = courseById(bk.courseId) || { name: bk.courseName || "", minutes: 0, price: bk.price || 0 };
     const b = document.createElement("button");
     b.className = "cust";
-    b.innerHTML = '<span class="tm">'+bk.time+"〜"+endTime(bk.time, co.minutes)+'</span>　<span class="nm">'+cu.name+'</span><br>'
+    b.dataset.bookingId = bk.id;
+    b.innerHTML = '<span class="tm">'+bk.time+"〜"+(bk.endTime || endTime(bk.time, co.minutes))+'</span>　<span class="nm">'+cu.name+'</span>'
+      + '<span class="badge bk-badge"'+(bk.status && bk.status !== "確定" ? "" : ' style="display:none;"')+">"+(bk.status || "")+'</span><br>'
       + '<span class="last">'+courseLabel(co)+"（"+co.minutes+"分／"+fmtPrice(co.price)+"）</span>"
-      + (bk.opts ? '<br><span class="last">オプション：'+bk.opts.map(o=>o[0]).join("、")+"（+"+fmtPrice(bk.opts.reduce((sm,o)=>sm+o[1],0))+"）</span>" : "");
-    b.onclick = ()=>openDetail(cu.id, b);
+      + (bk.optsText ? '<br><span class="last">オプション：'+bk.optsText+"（+"+fmtPrice(bk.optsTotal || 0)+"）</span>" : "");
+    b.onclick = ()=>openDetail(cu.id, b, bk.id);
     box.appendChild(b);
   });
   renderCustList(CUSTOMERS);
+  renderBlocks();
 }
 function renderCustList(list){
   const cl = document.getElementById("cust-list");
@@ -213,8 +315,9 @@ function renderCustList(list){
     const last = cu.visits[0];
     const b = document.createElement("button");
     b.className = "cust";
-    b.innerHTML = '<span class="nm">'+cu.name+'</span><br><span class="last">前回：'
-      + last.date.replace(/-/g,"/")+" ／ "+courseById(last.courseId).name+'</span>';
+    b.dataset.customerId = cu.id;
+    b.innerHTML = '<span class="nm">'+cu.name+'</span>'
+      + (last ? '<br><span class="last">前回：'+last.date.replace(/-/g,"/")+" ／ "+visitCourseName(last)+'</span>' : "");
     b.onclick = ()=>openDetail(cu.id, b);
     cl.appendChild(b);
   });
@@ -236,30 +339,18 @@ function filterCustomers(){
   renderCustList(list);
 }
 let currentCust = null;
+let currentBooking = null;
 let openAnchor = null;
 let detailTimer = null;
 let closeSeq = 0;
 function accEl(){ return document.getElementById("detail-acc"); }
-function openDetail(id, anchor){
+function openDetail(id, anchor, bookingId){
   const acc = accEl();
   if (openAnchor === anchor){ closeDetail(); return; }
   closeSeq++;
   currentCust = custById(id);
-  const cu = currentCust;
-  const last = cu.visits[0];
-  const lc = courseById(last.courseId);
-  let html = '<div style="font-size:18px;font-weight:bold;">'+cu.name+'</div>'
-    + '<p style="margin-top:6px;">電話：'+cu.tel+'<br>メール：'+cu.mail+'<br>プロフィール：'+cu.profile+'</p>'
-    + '<div class="lastbox"><div class="lb-t">▼ 前回の施術（これが一番上に見えます）</div>'
-    + '<div class="lb-v">'+last.date.replace(/-/g,"/")+" ／ "+lc.name+"（"+lc.minutes+"分）</div></div>"
-    + '<div style="font-weight:bold;margin-bottom:4px;">来店履歴</div>';
-  cu.visits.forEach(v=>{
-    const co = courseById(v.courseId);
-    html += '<div class="hist"><span class="hd">'+v.date.replace(/-/g,"/")+'</span>　'+courseLabel(co)+'（'+co.minutes+'分／'+fmtPrice(co.price)+'）</div>';
-  });
-  document.getElementById("detail-body").innerHTML = html;
-  document.getElementById("karte-memo").value = cu.karte || "";
-  document.getElementById("karte-saved").textContent = "";
+  currentBooking = bookingId ? bookingById(bookingId) : null;
+  renderDetailBody();
   stopMic();
   anchor.after(acc);
   openAnchor = anchor;
@@ -322,12 +413,10 @@ function closeDetail(){
 }
 function resetDetail(){
   openAnchor = null;
+  currentBooking = null;
   closeSeq++;
   clearTimeout(detailTimer);
   accEl().style.height = "0px";
-}function saveKarte(){
-  if (currentCust) currentCust.karte = document.getElementById("karte-memo").value;
-  document.getElementById("karte-saved").textContent = "保存しました（試作品のため、この画面の中だけの保存です）。";
 }
 
 /* ================= 音声入力（Web Speech API） ================= */
@@ -376,7 +465,398 @@ function stopMic(){
 
 </script>
 <script>
-renderAdmin();
+/* ================= 台帳（Apps Script）への接続先 =================
+   接続先はこの1か所だけ。本番では安宅さん側のウェブアプリURLに差し替える
+   （本番の管理画面は店主専用の別デプロイ＋合言葉チェックになる設計で、
+   その差し替えは本番設置の段で行う）。
+   現在の値は工房アカウントのリハーサル台帳（2026-11-17デプロイ） */
+const API_BASE = 'https://script.google.com/macros/s/AKfycbxIqF1goIJfgqraGuMbucDdHCJDb6sHjQfHoHjMCdcsTzZrdNiXqts-mKnSLKlQzuaH4w/exec';
+
+async function apiGet(params){
+  const q = Object.keys(params).map(k=>encodeURIComponent(k)+"="+encodeURIComponent(params[k])).join("&");
+  let r;
+  try { r = await fetch(API_BASE + "?" + q); }
+  catch(_){ const e = new Error("network"); e.kind = "network"; throw e; }
+  if (!r.ok){ const e = new Error("http"); e.kind = "network"; throw e; }
+  try { return await r.json(); }
+  catch(_){ const e = new Error("badjson"); e.kind = "badjson"; throw e; }
+}
+async function apiPost(payload){
+  /* Apps Scriptのウェブアプリ宛ては、プリフライトを避けるため text/plain で JSON 文字列を送る */
+  let r;
+  try { r = await fetch(API_BASE, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body: JSON.stringify(payload) }); }
+  catch(_){ const e = new Error("network"); e.kind = "network"; throw e; }
+  if (!r.ok){ const e = new Error("http"); e.kind = "network"; throw e; }
+  try { return await r.json(); }
+  catch(_){ const e = new Error("badjson"); e.kind = "badjson"; throw e; }
+}
+
+/* ---- 失敗のポップアップ（通知の原則：成功は無言で画面の反映が合図、失敗は必ず明示する） ---- */
+const POPUP_RETRY = "うまく受け付けできませんでした。お手数ですが、もう一度お試しください。";
+const POPUP_RETRY_LOAD = "情報を読み込めませんでした。通信環境をご確認のうえ、ページを開き直して、もう一度お試しください。";
+const POPUP_CONTACT = "申し訳ありません。システムの問題が発生しました。お手数ですが、制作者にご連絡ください。";
+let popupOnClose = null;
+function showErrorPopup(message, onClose){
+  let ov = document.getElementById("err-popup");
+  if (!ov){
+    ov = document.createElement("div");
+    ov.id = "err-popup";
+    ov.style.cssText = "position:fixed;inset:0;background:rgba(20,28,45,.5);display:none;align-items:center;justify-content:center;z-index:9999;padding:18px;";
+    ov.innerHTML = '<div style="background:#fff;border-radius:12px;padding:24px 20px;max-width:420px;width:100%;text-align:center;box-shadow:0 10px 32px rgba(0,0,0,.25);">'
+      + '<p id="err-popup-msg" style="font-size:16px;line-height:1.7;margin:0 0 18px;"></p>'
+      + '<button type="button" id="err-popup-btn" style="background:#1D2C4D;color:#fff;border:none;border-radius:8px;padding:12px 34px;font-size:16px;font-weight:bold;cursor:pointer;">閉じる</button></div>';
+    document.body.appendChild(ov);
+    ov.querySelector("#err-popup-btn").onclick = ()=>{
+      ov.style.display = "none";
+      const f = popupOnClose; popupOnClose = null;
+      if (f) f();
+    };
+  }
+  ov.querySelector("#err-popup-msg").textContent = message;
+  popupOnClose = onClose || null;
+  ov.style.display = "flex";
+}
+/* 操作系の失敗は、台帳が返すエラーコード（not_found・bad_status・karte_not_found・
+   missing_customer など）＝「本来ありえない状況」として制作者連絡系に寄せる。
+   通信失敗だけが「もう一度お試しください」系（apiPost の例外で振り分ける） */
+function popupForResult(res){
+  showErrorPopup(POPUP_CONTACT);
+}
+function popupForException(e){
+  showErrorPopup(e && e.kind === "badjson" ? POPUP_CONTACT : POPUP_RETRY);
+}
+
+/* ---- 起動時の読み込み（mode=admin：予約・顧客＋カルテ・コース・オプション・設定） ---- */
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function mapAdminData(d){
+  COURSES = (d.courses || []).map(c=>({ id: c.courseId, name: c.name, minutes: c.minutes, price: c.price, approval: false }));
+  const byName = {};
+  COURSES.forEach(c=>{ byName[c.name] = c.id; });
+  CUSTOMERS = (d.customers || []).map(cu=>({
+    id: cu.customerId, name: cu.name, kana: cu.kana || "", tel: cu.tel || "", mail: cu.email || "",
+    profile: cu.profile || "", karte: cu.karte || "",
+    firstVisit: cu.firstVisit || "", lastVisit: cu.lastVisit || "", visitCount: cu.visitCount || 0,
+    visits: (cu.visits || []).map(v=>({
+      date: v.date, courseName: v.courseName || "",
+      courseId: byName[v.courseName] || "",
+      karteId: v.karteId || "", bookingId: v.bookingId || "", memo: v.memo || ""
+    }))
+  }));
+  const today = todayStr();
+  BOOKINGS = (d.bookings || []).filter(b=>b.date === today).map(b=>({
+    id: b.bookingId, date: b.date, time: b.startTime, endTime: b.endTime || "",
+    customerId: b.customerId, courseId: b.courseId, courseName: b.courseName || "",
+    price: b.price || 0, status: b.status || "確定", memo: b.memo || "",
+    optsText: b.optionsText || "", optsTotal: b.optionsTotal || 0
+  }));
+  CONFIG = d.config || null;
+  BLOCKS = (d.blocks || []).map(b=>({
+    id: b.bookingId, date: b.date, time: b.startTime, endTime: b.endTime || ""
+  }));
+  CLOSED_DATES = (CONFIG && CONFIG.closedDates) || [];
+}
+async function loadAdmin(){
+  try {
+    const d = await apiGet({ mode: "admin" });
+    if (!d || !Array.isArray(d.bookings) || !Array.isArray(d.customers) || !Array.isArray(d.courses)){
+      showErrorPopup(POPUP_CONTACT);
+      return;
+    }
+    mapAdminData(d);
+    renderAdmin();
+  } catch(e){
+    showErrorPopup(e && e.kind === "badjson" ? POPUP_CONTACT : POPUP_RETRY_LOAD);
+  }
+}
+
+/* ---- 予約の状態変更・キャンセル（成功してから画面へ反映する） ---- */
+let statusBusy = false;
+async function changeStatus(next){
+  const bk = currentBooking;
+  if (!bk || statusBusy) return;
+  statusBusy = true;
+  const area = document.getElementById("status-area");
+  const original = area ? area.innerHTML : "";
+  if (area) area.querySelectorAll("button").forEach(b=>{ b.disabled = true; });
+  try {
+    const res = next === "キャンセル"
+      ? await apiPost({ action: "cancel", bookingId: bk.id })
+      : await apiPost({ action: "setBookingStatus", bookingId: bk.id, status: next });
+    if (res && res.ok){
+      bk.status = next;
+      const st = document.getElementById("d-status");
+      if (st) st.textContent = next;
+      if (area){ area.innerHTML = statusButtonsHtml(bk); wireStatusButtons(); }
+      updateTodayBadge(bk);
+      return;
+    }
+    if (area){ area.innerHTML = original; wireStatusButtons(); }
+    popupForResult(res);
+  } catch(e){
+    if (area){ area.innerHTML = original; wireStatusButtons(); }
+    popupForException(e);
+  } finally {
+    statusBusy = false;
+  }
+}
+function updateTodayBadge(bk){
+  const row = document.querySelector('#today-list [data-booking-id="'+bk.id+'"]');
+  if (!row) return;
+  const badge = row.querySelector(".bk-badge");
+  if (!badge) return;
+  badge.textContent = bk.status || "";
+  badge.style.display = bk.status && bk.status !== "確定" ? "" : "none";
+}
+
+/* ---- カルテの保存（台帳へ送り、成功してから手元のデータへ反映する） ---- */
+let karteBusy = false;
+async function saveKarte(){
+  if (karteBusy || !currentCust) return;
+  const btn = document.getElementById("karte-save-btn");
+  const memo = document.getElementById("karte-memo").value;
+  const kv = karteVisit();
+  if (!kv && !currentBooking){
+    /* 付ける先のカルテが無い（来店履歴が無いお客様）＝本来ありえない状況 */
+    showErrorPopup(POPUP_CONTACT);
+    return;
+  }
+  karteBusy = true;
+  if (btn) btn.disabled = true;
+  try {
+    const payload = { action: "saveKarte", memo: memo };
+    if (kv && kv.karteId){
+      payload.karteId = kv.karteId;
+    } else if (currentBooking){
+      payload.bookingId = currentBooking.id;
+      payload.customerId = currentCust.id;
+      payload.date = currentBooking.date || todayStr();
+      payload.courseName = currentBooking.courseName || "";
+    } else if (kv && kv.bookingId){
+      payload.bookingId = kv.bookingId;
+      payload.customerId = currentCust.id;
+      payload.date = kv.date;
+      payload.courseName = kv.courseName || "";
+    }
+    const res = await apiPost(payload);
+    if (res && res.ok){
+      if (kv){
+        kv.memo = memo;
+        if (!kv.karteId && res.karteId) kv.karteId = res.karteId;
+        if (currentCust.visits[0] === kv) currentCust.karte = memo;
+      } else if (currentBooking){
+        currentCust.visits.unshift({ date: currentBooking.date || todayStr(),
+          courseName: currentBooking.courseName || "", courseId: currentBooking.courseId || "",
+          karteId: res.karteId || "", bookingId: currentBooking.id, memo: memo });
+        currentCust.karte = memo;
+      }
+      document.getElementById("karte-saved").textContent = "保存しました。";
+      return;
+    }
+    popupForResult(res);
+  } catch(e){
+    popupForException(e);
+  } finally {
+    karteBusy = false;
+    if (btn) btn.disabled = false;
+  }
+}
+
+/* ---- 顧客情報の編集・保存 ---- */
+function openCustEdit(){
+  document.getElementById("cust-edit").classList.remove("hidden");
+  document.getElementById("cust-edit-open").classList.add("hidden");
+}
+function closeCustEdit(){
+  const f = document.getElementById("cust-edit");
+  if (f) f.classList.add("hidden");
+  const b = document.getElementById("cust-edit-open");
+  if (b) b.classList.remove("hidden");
+}
+let custBusy = false;
+async function saveCustomer(){
+  if (custBusy || !currentCust) return;
+  const cu = currentCust;
+  const btn = document.getElementById("cust-save-btn");
+  const data = {
+    name: document.getElementById("f-name").value,
+    kana: document.getElementById("f-kana").value,
+    tel: document.getElementById("f-tel").value,
+    email: document.getElementById("f-mail").value,
+    profile: document.getElementById("f-profile").value
+  };
+  custBusy = true;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiPost(Object.assign({ action: "updateCustomer", customerId: cu.id }, data));
+    if (res && res.ok){
+      cu.name = data.name; cu.kana = data.kana; cu.tel = data.tel;
+      cu.mail = data.email; cu.profile = data.profile;
+      renderDetailBody();
+      refreshListLabels();
+      return;
+    }
+    popupForResult(res);
+  } catch(e){
+    popupForException(e);
+  } finally {
+    custBusy = false;
+    if (btn) btn.disabled = false;
+  }
+}
+/* 一覧の名前などを新しい値で描き直す（開いている詳細はそのまま残す） */
+function refreshListLabels(){
+  const acc = accEl();
+  document.getElementById("view-cust").after(acc);   /* 再描画で巻き込まれない場所へ退避 */
+  renderAdmin();
+  let sel = null;
+  if (currentBooking) sel = document.querySelector('#today-list [data-booking-id="'+currentBooking.id+'"]');
+  if (!sel && currentCust) sel = document.querySelector('#cust-list [data-customer-id="'+currentCust.id+'"]');
+  if (sel && openAnchor){
+    openAnchor = sel;
+    sel.after(acc);
+  }
+}
+
+/* ---- ブロック（終日＝臨時休業日／時間帯＝ブロック行。成功してから画面へ反映する） ---- */
+function fmtDateShort(ds){
+  const p = String(ds || "").split("-").map(Number);
+  if (p.length !== 3) return String(ds || "");
+  return p[0]+"/"+p[1]+"/"+p[2]+"（"+DOW[new Date(p[0], p[1]-1, p[2]).getDay()]+"）";
+}
+function renderBlocks(){
+  const box = document.getElementById("block-list");
+  if (!box) return;
+  const dateInput = document.getElementById("block-date");
+  if (dateInput && !dateInput.value) dateInput.value = todayStr();
+  box.innerHTML = "";
+  let n = 0;
+  CLOSED_DATES.slice().sort().forEach(ds=>{
+    n++;
+    const row = document.createElement("div");
+    row.className = "cust";
+    row.style.cursor = "default";
+    row.innerHTML = '<span class="tm">'+fmtDateShort(ds)+'</span>　<span class="nm">終日ブロック</span>';
+    const btn = document.createElement("button");
+    btn.className = "btn sub sm";
+    btn.type = "button";
+    btn.style.cssText = "width:auto;padding:6px 20px;margin-top:8px;";
+    btn.textContent = "解除";
+    btn.onclick = ()=>removeClosedDay(ds, btn);
+    row.appendChild(document.createElement("br"));
+    row.appendChild(btn);
+    box.appendChild(row);
+  });
+  BLOCKS.slice().sort((a,b)=>(a.date+a.time)<(b.date+b.time)?-1:1).forEach(bk=>{
+    n++;
+    const row = document.createElement("div");
+    row.className = "cust";
+    row.style.cursor = "default";
+    row.innerHTML = '<span class="tm">'+bk.time+"〜"+bk.endTime+'</span>　<span class="nm">'+fmtDateShort(bk.date)+'</span>';
+    const btn = document.createElement("button");
+    btn.className = "btn sub sm";
+    btn.type = "button";
+    btn.style.cssText = "width:auto;padding:6px 20px;margin-top:8px;";
+    btn.textContent = "解除";
+    btn.onclick = ()=>removeTimeBlock(bk.id, btn);
+    row.appendChild(document.createElement("br"));
+    row.appendChild(btn);
+    box.appendChild(row);
+  });
+  document.getElementById("block-none").classList.toggle("hidden", n > 0);
+}
+let blockBusy = false;
+async function addClosedDay(){
+  if (blockBusy) return;
+  const ds = document.getElementById("block-date").value;
+  if (!ds){ showErrorPopup("日付を選んでください。"); return; }
+  const btn = document.getElementById("closed-add-btn");
+  blockBusy = true;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiPost({ action: "addClosedDate", date: ds });
+    if (res && res.ok){
+      CLOSED_DATES = res.closedDates || CLOSED_DATES.concat([ds]);
+      renderBlocks();
+      return;
+    }
+    popupForResult(res);
+  } catch(e){
+    popupForException(e);
+  } finally {
+    blockBusy = false;
+    if (btn) btn.disabled = false;
+  }
+}
+async function removeClosedDay(ds, btn){
+  if (blockBusy) return;
+  blockBusy = true;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiPost({ action: "removeClosedDate", date: ds });
+    if (res && res.ok){
+      CLOSED_DATES = res.closedDates || CLOSED_DATES.filter(d=>d !== ds);
+      renderBlocks();
+      return;
+    }
+    popupForResult(res);
+  } catch(e){
+    popupForException(e);
+  } finally {
+    blockBusy = false;
+    if (btn) btn.disabled = false;
+  }
+}
+async function addTimeBlock(){
+  if (blockBusy) return;
+  const ds = document.getElementById("block-date").value;
+  const st = document.getElementById("block-start").value;
+  const en = document.getElementById("block-end").value;
+  if (!ds){ showErrorPopup("日付を選んでください。"); return; }
+  if (!st || !en){ showErrorPopup("開始と終了の時間を入力してください。"); return; }
+  if (en <= st){ showErrorPopup("終了は開始より後の時間にしてください。"); return; }
+  const btn = document.getElementById("block-add-btn");
+  blockBusy = true;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiPost({ action: "addBlock", date: ds, time: st, endTime: en });
+    if (res && res.ok){
+      if (res.block) BLOCKS.push({ id: res.block.bookingId, date: res.block.date, time: res.block.startTime, endTime: res.block.endTime });
+      renderBlocks();
+      return;
+    }
+    popupForResult(res);
+  } catch(e){
+    popupForException(e);
+  } finally {
+    blockBusy = false;
+    if (btn) btn.disabled = false;
+  }
+}
+async function removeTimeBlock(id, btn){
+  if (blockBusy) return;
+  blockBusy = true;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiPost({ action: "removeBlock", bookingId: id });
+    if (res && res.ok){
+      BLOCKS = BLOCKS.filter(b=>b.id !== id);
+      renderBlocks();
+      return;
+    }
+    popupForResult(res);
+  } catch(e){
+    popupForException(e);
+  } finally {
+    blockBusy = false;
+    if (btn) btn.disabled = false;
+  }
+}
+</script>
+<script>
+loadAdmin();
 </script>
 </body>
 </html>
