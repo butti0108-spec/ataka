@@ -77,6 +77,41 @@
   .seg { display:flex; gap:8px; margin-top:6px; }
   .seg-btn { flex:1; padding:12px 6px; font-size:16px; font-weight:bold; border:2px solid #1D2C4D; border-radius:8px; background:#fff; color:#1D2C4D; cursor:pointer; white-space:nowrap; }
   .seg-btn.active { background:#1D2C4D; color:#fff; }
+
+  /* 予約カレンダー */
+  .cal-nav { display:flex; align-items:center; gap:8px; margin-top:12px; }
+  .cal-period { flex:1; text-align:center; font-weight:bold; font-size:17px; color:#1D2C4D; }
+  .cal-nav-btn { padding:10px 13px; font-size:15px; font-weight:bold; border:2px solid #1D2C4D; border-radius:8px; background:#fff; color:#1D2C4D; cursor:pointer; white-space:nowrap; }
+  .cal-block-row { background:#eceff5; color:#55606c; border-radius:8px; padding:10px 12px; margin-bottom:10px; font-size:15px; }
+  .cal-week-head { display:flex; margin-top:12px; }
+  .cal-gutter { width:42px; flex:none; }
+  .cal-day-head { flex:1; text-align:center; font-size:13px; font-weight:bold; color:#1D2C4D; padding:6px 0; border-left:1px solid #dde4ea; line-height:1.35; }
+  .cal-day-head.cal-closed { color:#9aa5b1; }
+  .cal-day-head.cal-today { background:#eceff5; }
+  .cal-week-body { display:flex; border-top:1px solid #dde4ea; }
+  .cal-axis { width:42px; flex:none; position:relative; }
+  .cal-hour { position:absolute; right:6px; transform:translateY(-50%); font-size:11px; color:#77808a; }
+  .cal-col { flex:1; position:relative; border-left:1px solid #dde4ea; background-image:linear-gradient(to bottom, #edf0f4 1px, transparent 1px); background-size:100% 44px; }
+  .cal-col.cal-closed { background-color:#f2f4f7; }
+  .cal-ev { position:absolute; left:2px; right:2px; background:#1D2C4D; color:#fff; border:none; border-radius:5px; padding:2px 3px; font-size:11px; line-height:1.3; text-align:left; cursor:pointer; overflow:hidden; }
+  .cal-ev-time { display:block; font-weight:bold; }
+  .cal-ev-name { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cal-ev-cancel { background:#9aa5b1; }
+  .cal-ev-block { background:#c8cfd8; color:#445; display:flex; align-items:center; justify-content:center; font-weight:bold; }
+  .cal-month-head { display:flex; margin-top:12px; }
+  .cal-month-head div { flex:1; text-align:center; font-size:13px; font-weight:bold; color:#1D2C4D; padding:4px 0; }
+  .cal-month { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); border-top:1px solid #dde4ea; border-left:1px solid #dde4ea; }
+  .cal-cell { border-right:1px solid #dde4ea; border-bottom:1px solid #dde4ea; min-height:78px; padding:3px; cursor:pointer; background:#fff; min-width:0; overflow:hidden; }
+  .cal-cell.cal-other { background:#fafbfc; }
+  .cal-cell.cal-other .cal-cell-num { color:#b6bec7; }
+  .cal-cell.cal-closed { background:#f2f4f7; }
+  .cal-cell.cal-today { box-shadow:inset 0 0 0 2px #1D2C4D; }
+  .cal-cell-num { font-size:13px; font-weight:bold; color:#1D2C4D; }
+  .cal-chip { display:block; width:100%; background:#e8edf5; color:#1D2C4D; border:none; border-radius:4px; font-size:11px; line-height:1.35; padding:1px 3px; margin-top:2px; text-align:left; cursor:pointer; overflow:hidden; }
+  .cal-chip-time { display:block; font-weight:bold; }
+  .cal-chip-name { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cal-chip-cancel { background:#e3e6ea; color:#88919c; text-decoration:line-through; }
+  .cal-more { font-size:11px; color:#66707c; margin-top:2px; }
   /* 設定タブ */
   .set-dow-head { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
   .set-dow-head .nm { font-weight:bold; font-size:17px; margin-right:auto; }
@@ -94,6 +129,16 @@
   /* タブが5つになった分、極狭幅では文字を小さくして1行に収める */
   @media (max-width:320px){
     .tabs button { font-size:12px; padding:13px 0; }
+  }
+  /* タブが6つになり、353px以下では1行に収まらないため2段にする（354px以上の見え方は変えない） */
+  @media (max-width:353px){
+    .tabs { flex-wrap:wrap; }
+    .tabs button { flex:1 1 33.33%; }
+  }
+  /* 週カレンダー：389px以下では時間軸を細くし、日付の文字を小さくして1行に収める（390pxの見え方は変えない） */
+  @media (max-width:389px){
+    .cal-gutter, .cal-axis { width:36px; }
+    .cal-day-head { font-size:11px; min-width:0; }
   }
   @media (max-width:320px){
     .btn.hp-add-btn { font-size:14px; padding:11px 4px; white-space:nowrap; }
@@ -119,6 +164,7 @@
   </header>
 
   <nav class="tabs">
+    <button type="button" id="tab-cal" onclick="showTab('cal')">カレンダー</button>
     <button type="button" id="tab-today" class="active" onclick="showTab('today')">今日の予約</button>
     <button type="button" id="tab-cust" onclick="showTab('cust')">顧客リスト</button>
     <button type="button" id="tab-block" onclick="showTab('block')">ブロック</button>
@@ -144,6 +190,25 @@
     <p class="note" id="today-label"></p>
     <p class="note" style="margin-top:6px;">予約をタップすると、お客様の詳細（基本情報・カルテ）が開きます。</p>
     <div id="today-list" style="margin-top:10px;"></div>
+  </main>
+
+
+  <!-- ============ 予約カレンダー ============ -->
+  <main id="view-cal" class="hidden">
+    <h2 class="sec">予約カレンダー</h2>
+    <div class="seg" role="group" aria-label="表示の切り替え">
+      <button type="button" id="cal-mode-month" class="seg-btn" onclick="setCalMode('month')">月</button>
+      <button type="button" id="cal-mode-week" class="seg-btn" onclick="setCalMode('week')">週</button>
+      <button type="button" id="cal-mode-day" class="seg-btn" onclick="setCalMode('day')">日</button>
+    </div>
+    <div class="cal-nav">
+      <button type="button" class="cal-nav-btn" onclick="calMove(-1)">＜</button>
+      <div class="cal-period" id="cal-period"></div>
+      <button type="button" class="cal-nav-btn" onclick="calMove(1)">＞</button>
+      <button type="button" class="cal-nav-btn" onclick="calToday()">今日</button>
+    </div>
+    <div id="cal-body"></div>
+    <p class="note" style="margin-top:10px;">予約をタップすると、お客様の詳細（基本情報・カルテ）が開きます。月の表示では、日をタップするとその日の表示に切り替わります。</p>
   </main>
 
   <!-- ============ 顧客リスト ============ -->
@@ -243,6 +308,7 @@
 let COURSES = [];
 let CUSTOMERS = [];
 let BOOKINGS = [];
+let ALL_BOOKINGS = [];   /* 台帳から受け取った全期間の予約（カレンダー表示用。当日分は BOOKINGS） */
 let CONFIG = null;
 let BLOCKS = [];       /* 時間帯ブロック（mode=admin の blocks） */
 let CLOSED_DATES = []; /* 終日ブロック＝臨時休業日（config.closedDates） */
@@ -267,11 +333,12 @@ function showTab(name){
   currentTab = name;
   stopMic();
   resetDetail();
-  ["today","cust","block","settings","hp"].forEach(t=>{
+  ["today","cal","cust","block","settings","hp"].forEach(t=>{
     document.getElementById("view-"+t).classList.toggle("hidden", t!==name);
     document.getElementById("tab-"+t).classList.toggle("active", t===name);
   });
   if (name === "hp") loadHpEditor();
+  if (name === "cal") renderCalendar();
   glideToTop();
 }
 let glideTimer = null;
@@ -289,7 +356,7 @@ function glideToTop(){
 }
 
 /* ================= 管理画面 ================= */
-function bookingById(id){ return BOOKINGS.find(b=>b.id===id); }
+function bookingById(id){ return ALL_BOOKINGS.find(b=>b.id===id); }
 function visitCourse(v){ return v && v.courseId ? courseById(v.courseId) : null; }
 function visitCourseName(v){ const co = visitCourse(v); return co ? co.name : (v.courseName || ""); }
 /* カルテの記入対象：予約から開いた時はその予約のカルテ、顧客から開いた時は前回の来店のカルテ */
@@ -438,6 +505,7 @@ function renderAdmin(){
   renderCustList(CUSTOMERS);
   renderBlocks();
   renderSettings();
+  renderCalendar();
 }
 function renderCustList(list){
   const cl = document.getElementById("cust-list");
@@ -550,6 +618,297 @@ function resetDetail(){
   closeSeq++;
   clearTimeout(detailTimer);
   accEl().style.height = "0px";
+}
+
+
+/* ================= 予約カレンダー（日・週・月） ================= */
+let calMode = "week";
+let calCursor = null;   /* 基準日 "YYYY-MM-DD" */
+function parseDateStr(ds){
+  const p = String(ds || "").split("-").map(Number);
+  return new Date(p[0], (p[1] || 1) - 1, p[2] || 1);
+}
+function dateStrOf(d){
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function addDaysStr(ds, n){
+  const d = parseDateStr(ds);
+  d.setDate(d.getDate()+n);
+  return dateStrOf(d);
+}
+function minutesOf(t){
+  const p = String(t || "0:00").split(":").map(Number);
+  return (p[0] || 0)*60 + (p[1] || 0);
+}
+function bookingsOn(ds){
+  return ALL_BOOKINGS.filter(b=>b.date===ds).slice().sort((a,b)=>a.time<b.time?-1:1);
+}
+/* その日の営業時間 {open, close}。定休日・終日ブロックは null（設定タブの内容と台帳の設定から判定） */
+function calHoursOn(ds){
+  if (CLOSED_DATES.includes(ds)) return null;
+  if (!SHOP_SETTINGS || !Array.isArray(SHOP_SETTINGS.hours)) return { open: "10:00", close: "22:00" };
+  if ((SHOP_SETTINGS.specialOpenDates || []).includes(ds)){
+    const sp = SHOP_SETTINGS.specialHours;
+    return sp ? { open: sp.open, close: sp.close } : { open: "10:00", close: "19:00" };
+  }
+  const h = SHOP_SETTINGS.hours[parseDateStr(ds).getDay()];
+  return h ? { open: h.open, close: h.close } : null;
+}
+function setCalMode(mode){
+  calMode = mode;
+  renderCalendar();
+}
+function calMove(dir){
+  if (!calCursor) calCursor = todayStr();
+  if (calMode === "day"){
+    calCursor = addDaysStr(calCursor, dir);
+  } else if (calMode === "week"){
+    calCursor = addDaysStr(calCursor, dir*7);
+  } else {
+    const d = parseDateStr(calCursor);
+    d.setDate(1);
+    d.setMonth(d.getMonth()+dir);
+    calCursor = dateStrOf(d);
+  }
+  renderCalendar();
+}
+function calToday(){
+  calCursor = todayStr();
+  renderCalendar();
+}
+function calGoDay(ds){
+  calCursor = ds;
+  calMode = "day";
+  renderCalendar();
+}
+function renderCalendar(){
+  const body = document.getElementById("cal-body");
+  if (!body) return;
+  /* 詳細アコーディオンがカレンダーの中に開いている時は、再描画で巻き込まれない場所へ退避する */
+  const acc = accEl();
+  if (acc && body.contains(acc)){
+    resetDetail();
+    document.getElementById("view-cal").after(acc);
+  }
+  if (!calCursor) calCursor = todayStr();
+  ["month","week","day"].forEach(m=>{
+    const btn = document.getElementById("cal-mode-"+m);
+    if (btn) btn.classList.toggle("active", m===calMode);
+  });
+  const period = document.getElementById("cal-period");
+  body.innerHTML = "";
+  if (calMode === "day"){
+    period.textContent = fmtDate(parseDateStr(calCursor));
+    body.appendChild(calDayEl(calCursor));
+  } else if (calMode === "week"){
+    const mon = addDaysStr(calCursor, -((parseDateStr(calCursor).getDay()+6)%7));
+    const md = ds=>{ const p = String(ds).split("-").map(Number); return p[1]+"/"+p[2]; };
+    period.textContent = md(mon)+" 〜 "+md(addDaysStr(mon, 6));
+    body.appendChild(calWeekEl(mon));
+  } else {
+    const d = parseDateStr(calCursor);
+    period.textContent = d.getFullYear()+"年"+(d.getMonth()+1)+"月";
+    body.appendChild(calMonthEl(calCursor));
+  }
+}
+/* カレンダー（週・月）から予約詳細を開く。詳細アコーディオンはカレンダーの直下に出す */
+function openCalDetail(bk){
+  const cu = custById(bk.customerId);
+  if (!cu) return;
+  if (openAnchor && currentBooking && currentBooking.id === bk.id){ closeDetail(); return; }
+  const old = document.getElementById("cal-anchor");
+  if (old) old.remove();
+  const anchor = document.createElement("div");
+  anchor.id = "cal-anchor";
+  document.getElementById("cal-body").after(anchor);
+  openDetail(cu.id, anchor, bk.id);
+}
+function calBookingRow(bk){
+  const cu = custById(bk.customerId);
+  if (!cu) return null;
+  const co = courseById(bk.courseId) || { name: bk.courseName || "", minutes: 0, price: bk.price || 0 };
+  const b = document.createElement("button");
+  b.className = "cust";
+  b.dataset.bookingId = bk.id;
+  b.innerHTML = '<span class="tm">'+bk.time+"〜"+(bk.endTime || endTime(bk.time, co.minutes))+'</span>　<span class="nm">'+cu.name+'</span>'
+    + '<span class="badge bk-badge"'+(bk.status && bk.status !== "確定" ? "" : ' style="display:none;"')+">"+(bk.status || "")+'</span><br>'
+    + '<span class="last">'+courseLabel(co)+"（"+co.minutes+"分／"+fmtPrice(co.price)+"）</span>"
+    + (bk.optsText ? '<br><span class="last">オプション：'+bk.optsText+"（+"+fmtPrice(bk.optsTotal || 0)+"）</span>" : "");
+  b.onclick = ()=>openDetail(cu.id, b, bk.id);
+  return b;
+}
+function calDayEl(ds){
+  const wrap = document.createElement("div");
+  wrap.style.marginTop = "12px";
+  const hours = calHoursOn(ds);
+  if (CLOSED_DATES.includes(ds)){
+    const r = document.createElement("div");
+    r.className = "cal-block-row";
+    r.textContent = "受付停止（終日）";
+    wrap.appendChild(r);
+  }
+  BLOCKS.filter(b=>b.date===ds).forEach(bl=>{
+    const r = document.createElement("div");
+    r.className = "cal-block-row";
+    r.textContent = "受付停止　"+bl.time+"〜"+(bl.endTime || "");
+    wrap.appendChild(r);
+  });
+  if (!hours && !CLOSED_DATES.includes(ds)){
+    const p = document.createElement("p");
+    p.className = "note";
+    p.textContent = "定休日です。";
+    wrap.appendChild(p);
+  }
+  const list = bookingsOn(ds);
+  if (!list.length && hours){
+    const p = document.createElement("p");
+    p.className = "note";
+    p.textContent = "この日のご予約はまだありません。";
+    wrap.appendChild(p);
+  }
+  list.forEach(bk=>{
+    const row = calBookingRow(bk);
+    if (row) wrap.appendChild(row);
+  });
+  return wrap;
+}
+function calWeekEl(mon){
+  const days = [];
+  for (let i = 0; i < 7; i++) days.push(addDaysStr(mon, i));
+  let startMin = 10*60, endMin = 22*60, found = false;
+  days.forEach(ds=>{
+    const h = calHoursOn(ds);
+    if (h){
+      const o = minutesOf(h.open), c = minutesOf(h.close);
+      if (!found){ startMin = o; endMin = c; found = true; }
+      else { startMin = Math.min(startMin, o); endMin = Math.max(endMin, c); }
+    }
+  });
+  startMin = Math.floor(startMin/60)*60;
+  endMin = Math.ceil(endMin/60)*60;
+  const HOUR_PX = 44;
+  const heightPx = (endMin - startMin)/60*HOUR_PX;
+  const pxMin = HOUR_PX/60;
+  const today = todayStr();
+  const wrap = document.createElement("div");
+  const head = document.createElement("div");
+  head.className = "cal-week-head";
+  const gutter = document.createElement("div");
+  gutter.className = "cal-gutter";
+  head.appendChild(gutter);
+  days.forEach(ds=>{
+    const d = parseDateStr(ds);
+    const cell = document.createElement("div");
+    cell.className = "cal-day-head"
+      + (calHoursOn(ds) ? "" : " cal-closed")
+      + (ds === today ? " cal-today" : "");
+    cell.innerHTML = DOW[d.getDay()]+"<br>"+(d.getMonth()+1)+"/"+d.getDate();
+    head.appendChild(cell);
+  });
+  wrap.appendChild(head);
+  const bodyRow = document.createElement("div");
+  bodyRow.className = "cal-week-body";
+  const axis = document.createElement("div");
+  axis.className = "cal-axis";
+  axis.style.height = heightPx+"px";
+  for (let m = startMin; m < endMin; m += 60){
+    const s = document.createElement("span");
+    s.className = "cal-hour";
+    s.style.top = ((m-startMin)*pxMin)+"px";
+    if (m === startMin) s.style.transform = "none";
+    s.textContent = Math.floor(m/60)+":00";
+    axis.appendChild(s);
+  }
+  bodyRow.appendChild(axis);
+  days.forEach(ds=>{
+    const col = document.createElement("div");
+    col.className = "cal-col" + (calHoursOn(ds) ? "" : " cal-closed");
+    col.dataset.calDate = ds;
+    col.style.height = heightPx+"px";
+    bookingsOn(ds).forEach(bk=>{
+      col.appendChild(calWeekBlockEl(bk, startMin, pxMin));
+    });
+    BLOCKS.filter(b=>b.date===ds).forEach(bl=>{
+      const el = document.createElement("div");
+      el.className = "cal-ev cal-ev-block";
+      const end = bl.endTime || bl.time;
+      el.style.top = Math.max(0, (minutesOf(bl.time)-startMin)*pxMin)+"px";
+      el.style.height = Math.max(22, (minutesOf(end)-minutesOf(bl.time))*pxMin)+"px";
+      el.textContent = "受付停止";
+      col.appendChild(el);
+    });
+    bodyRow.appendChild(col);
+  });
+  wrap.appendChild(bodyRow);
+  return wrap;
+}
+function calWeekBlockEl(bk, startMin, pxMin){
+  const co = courseById(bk.courseId);
+  const end = bk.endTime || endTime(bk.time, co ? co.minutes : 0);
+  const cu = custById(bk.customerId);
+  const el = document.createElement("button");
+  el.className = "cal-ev" + (bk.status === "キャンセル" ? " cal-ev-cancel" : "");
+  el.dataset.calBooking = bk.id;
+  el.style.top = Math.max(0, (minutesOf(bk.time)-startMin)*pxMin)+"px";
+  el.style.height = Math.max(22, (minutesOf(end)-minutesOf(bk.time))*pxMin)+"px";
+  el.innerHTML = '<span class="cal-ev-time">'+bk.time+"〜"+end+'</span>'
+    + (cu ? '<span class="cal-ev-name">'+cu.name+'</span>' : "");
+  el.onclick = ()=>openCalDetail(bk);
+  return el;
+}
+function calMonthEl(anchorDs){
+  const d0 = parseDateStr(anchorDs);
+  const first = new Date(d0.getFullYear(), d0.getMonth(), 1);
+  const gridStart = new Date(first);
+  gridStart.setDate(1 - ((first.getDay()+6)%7));
+  const today = todayStr();
+  const wrap = document.createElement("div");
+  const head = document.createElement("div");
+  head.className = "cal-month-head";
+  ["月","火","水","木","金","土","日"].forEach(w=>{
+    const c = document.createElement("div");
+    c.textContent = w;
+    head.appendChild(c);
+  });
+  wrap.appendChild(head);
+  const grid = document.createElement("div");
+  grid.className = "cal-month";
+  for (let i = 0; i < 42; i++){
+    const d = new Date(gridStart);
+    d.setDate(gridStart.getDate()+i);
+    const ds = dateStrOf(d);
+    const cell = document.createElement("div");
+    cell.className = "cal-cell"
+      + (d.getMonth() !== d0.getMonth() ? " cal-other" : "")
+      + (calHoursOn(ds) ? "" : " cal-closed")
+      + (ds === today ? " cal-today" : "");
+    cell.dataset.calDate = ds;
+    const num = document.createElement("div");
+    num.className = "cal-cell-num";
+    num.textContent = d.getDate();
+    cell.appendChild(num);
+    const list = bookingsOn(ds);
+    list.slice(0, 3).forEach(bk=>{
+      const cu = custById(bk.customerId);
+      const chip = document.createElement("button");
+      chip.className = "cal-chip" + (bk.status === "キャンセル" ? " cal-chip-cancel" : "");
+      chip.dataset.calBooking = bk.id;
+      chip.innerHTML = '<span class="cal-chip-time">'+bk.time+'</span>'
+        + '<span class="cal-chip-name">'+(cu ? cu.name : "")+'</span>';
+      chip.onclick = (ev)=>{ ev.stopPropagation(); openCalDetail(bk); };
+      cell.appendChild(chip);
+    });
+    if (list.length > 3){
+      const more = document.createElement("div");
+      more.className = "cal-more";
+      more.textContent = "＋"+(list.length-3)+"件";
+      cell.appendChild(more);
+    }
+    cell.onclick = ()=>calGoDay(ds);
+    grid.appendChild(cell);
+  }
+  wrap.appendChild(grid);
+  return wrap;
 }
 
 /* ================= 音声入力（Web Speech API） ================= */
@@ -711,13 +1070,14 @@ function mapAdminData(d){
     }))
   }));
   const today = todayStr();
-  BOOKINGS = (d.bookings || []).filter(b=>b.date === today).map(b=>({
+  ALL_BOOKINGS = (d.bookings || []).map(b=>({
     id: b.bookingId, date: b.date, time: b.startTime, endTime: b.endTime || "",
     customerId: b.customerId, courseId: b.courseId, courseName: b.courseName || "",
     price: b.price || 0, status: b.status || "確定", memo: b.memo || "",
     optsText: b.optionsText || "", optsTotal: b.optionsTotal || 0,
     adminMemo: b.adminMemo || ""
   }));
+  BOOKINGS = ALL_BOOKINGS.filter(b=>b.date === today);
   CONFIG = d.config || null;
   SHOP_SETTINGS = d.shopSettings || null;
   BLOCKS = (d.blocks || []).map(b=>({
@@ -762,6 +1122,7 @@ async function changeStatus(next){
       if (st) st.textContent = next;
       if (area){ area.innerHTML = statusButtonsHtml(bk); wireStatusButtons(); }
       updateTodayBadge(bk);
+      renderCalendar();
       return;
     }
     if (area){ area.innerHTML = original; wireStatusButtons(); }
@@ -884,6 +1245,8 @@ function refreshListLabels(){
   renderAdmin();
   let sel = null;
   if (currentBooking) sel = document.querySelector('#today-list [data-booking-id="'+currentBooking.id+'"]');
+  if (!sel && currentBooking) sel = document.querySelector('#cal-body [data-booking-id="'+currentBooking.id+'"]');
+  if (!sel && currentBooking) sel = document.querySelector('#cal-body [data-cal-booking="'+currentBooking.id+'"]');
   if (!sel && currentCust) sel = document.querySelector('#cust-list [data-customer-id="'+currentCust.id+'"]');
   if (sel && openAnchor){
     openAnchor = sel;
