@@ -628,7 +628,7 @@ function renderDates(){
     const dwCls = dw===0 ? "dw-sun" : (dw===6 ? "dw-sat" : "");
     b.innerHTML = (d.getMonth()+1)+"/"+d.getDate()+'<br><span class="'+dwCls+'">（'+DOW[dw]+'）</span>';
     if (state.dateStr === dateKey(d)) b.classList.add("sel");
-    b.onclick = ()=>{ state.date = d; state.dateStr = dateKey(d); state.time=""; renderDates(); renderSlots(); document.getElementById("to-step3").disabled = true; };
+    b.onclick = ()=>{ state.date = d; state.dateStr = dateKey(d); state.time=""; hpWeek = Math.floor(days.indexOf(d)/7); renderDates(); renderSlots(); document.getElementById("to-step3").disabled = true; };
     box.appendChild(b);
   });
 }
@@ -642,8 +642,6 @@ let hpWeek = 0;
 function renderSlots(){
   const box = document.getElementById("slot-list");
   box.innerHTML = "";
-  const selIdx = days.findIndex(d=>dateKey(d)===state.dateStr);
-  if (selIdx >= 0 && state.time === "") hpWeek = Math.floor(selIdx/7);
   const start = hpWeek*7;
   const weekDays = days.slice(start, start+7);
   const pager = document.createElement("div");
