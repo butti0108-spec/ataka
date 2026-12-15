@@ -1073,6 +1073,12 @@ function renderSettings(){
       + '</div></div>';
   }
   const sp = SHOP_SETTINGS.specialHours || {};
+  h += '<h2 class="sec">特別営業日</h2><div class="hp-sec">'
+    + '<div id="set-special-list"></div>'
+    + '<label class="fl" for="set-special-date">日付</label>'
+    + '<input class="fi" type="date" id="set-special-date">'
+    + '<button class="btn sub sm" type="button" onclick="addSpecialDate()">追加</button>'
+    + '</div>';
   h += '<h2 class="sec">特別営業日の時間</h2><div class="hp-sec">'
     + '<label class="fl" for="set-sp-open">開始</label>'
     + '<input class="fi" type="time" id="set-sp-open" value="' + (sp.open || "") + '">'
@@ -1080,12 +1086,6 @@ function renderSettings(){
     + '<input class="fi" type="time" id="set-sp-close" value="' + (sp.close || "") + '">'
     + '<label class="fl" for="set-sp-last">最終受付</label>'
     + '<input class="fi" type="time" id="set-sp-last" value="' + (sp.last || "") + '">'
-    + '</div>';
-  h += '<h2 class="sec">特別営業日</h2><div class="hp-sec">'
-    + '<div id="set-special-list"></div>'
-    + '<label class="fl" for="set-special-date">日付</label>'
-    + '<input class="fi" type="date" id="set-special-date">'
-    + '<button class="btn sub sm" type="button" onclick="addSpecialDate()">追加</button>'
     + '</div>';
   h += '<button class="btn" type="button" id="settings-save-btn" onclick="saveShopSettings()">設定を保存する</button>'
     + '<p class="note" id="settings-saved" style="margin-top:8px;"></p>';
