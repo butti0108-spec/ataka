@@ -2032,7 +2032,7 @@ const HP_GROUP_FIELDS = {
   flows: [{ k: "text", label: "項目" }],
   courses: [{ k: "badge", label: "バッジ（空欄なら無し）" }, { k: "name", label: "コース名" },
             { k: "time", label: "時間の表示" }, { k: "price", label: "料金の表示" },
-            { k: "photo", label: "写真URL（空欄なら下の文字を表示）" },
+            { k: "photo", label: "写真（空欄なら下の文字を表示）" },
             { k: "thumbText", label: "写真が無い時の丸い文字" }],
   arows: [{ k: "label", label: "項目名" }, { k: "body", label: "内容", area: 1 }],
   links: [{ k: "label", label: "表示名" }, { k: "value", label: "補足（アカウント名など）" },
@@ -2111,8 +2111,8 @@ function hpFieldHtml(key, value){
     + '<input class="fi" type="text" data-hp-text="' + key + '" value="' + hpEsc(v) + '">';
 }
 function hpPhotoHtml(key, label, value){
-  return '<label class="fl">' + hpEsc(label) + "（URL）</label>"
-    + '<input class="fi" type="text" data-hp-image="' + key + '" value="' + hpEsc(value || "") + '" placeholder="空欄なら今の写真のまま">'
+  return '<label class="fl">' + hpEsc(label) + "</label>"
+    + '<input type="hidden" data-hp-image="' + key + '" value="' + hpEsc(value || "") + '">'
     + hpPreviewHtml()
     + hpUploadHtml();
 }
@@ -2205,7 +2205,7 @@ function hpRefreshPreviews(){
     .forEach(inp=>hpSyncPreview(inp));
 }
 /* 写真のファイル取り込み：選んだ画像を長辺1600px以下に縮小してJPEG化し、
-   台帳の uploadPhoto へ送る。返ってきたURLを、直前の写真URL欄へ自動で入れる */
+   台帳の uploadPhoto へ送る。返ってきたURLを、直前の写真の隠し欄へ自動で入れる */
 function hpUploadHtml(){
   return '<div class="hp-upload" style="margin-top:8px;">'
     + '<button class="btn sub sm" type="button" style="width:auto;" onclick="hpPickFile(this)">ファイルから選ぶ</button>'
@@ -2252,7 +2252,8 @@ async function hpFileChosen(fileInp){
   const wrap = fileInp.parentElement;
   let target = null;
   for (let n = wrap ? wrap.previousElementSibling : null; n; n = n.previousElementSibling){
-    if (n.tagName === "INPUT" && n.type === "text"){ target = n; break; }
+    if (n.tagName === "INPUT" && ("hpImage" in n.dataset || "hpGf" in n.dataset
+      || "hpXimage" in n.dataset || "hpXimage2" in n.dataset || "hpXimage3" in n.dataset)){ target = n; break; }
   }
   const btn = wrap ? wrap.querySelector("button") : null;
   fileInp.value = "";
@@ -2293,6 +2294,8 @@ function hpGroupHtml(name){
       h += '<label class="fl">' + hpEsc(f.label) + "</label>";
       if (f.area){
         h += '<textarea class="fi" data-hp-gf="' + f.k + '" rows="2">' + hpEsc(v) + "</textarea>";
+      } else if (f.k === "photo") {
+        h += '<input type="hidden" data-hp-gf="' + f.k + '" value="' + hpEsc(v) + '">';
       } else {
         h += '<input class="fi" type="text" data-hp-gf="' + f.k + '" value="' + hpEsc(v) + '">';
       }
@@ -2319,15 +2322,15 @@ function hpExtraFieldsHtml(entry){
   h += '<label class="fl">文章</label>'
     + '<textarea class="fi" data-hp-xbody rows="3">' + hpEsc(entry.body || "") + "</textarea>";
   if (entry.type === "photo"){
-    h += '<label class="fl">写真（URL）</label>'
-      + '<input class="fi" type="text" data-hp-ximage value="' + hpEsc(entry.image || "") + '">'
+    h += '<label class="fl">写真</label>'
+      + '<input type="hidden" data-hp-ximage value="' + hpEsc(entry.image || "") + '">'
       + hpPreviewHtml()
       + hpUploadHtml();
   }
   if (entry.type === "photos"){
     ["image", "image2", "image3"].forEach((k, i)=>{
-      h += '<label class="fl">写真' + (i + 1) + "（URL）</label>"
-        + '<input class="fi" type="text" data-hp-x' + k + ' value="' + hpEsc(entry[k] || "") + '">'
+      h += '<label class="fl">写真' + (i + 1) + "</label>"
+        + '<input type="hidden" data-hp-x' + k + ' value="' + hpEsc(entry[k] || "") + '">'
         + hpPreviewHtml()
         + hpUploadHtml();
     });
