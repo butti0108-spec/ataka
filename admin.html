@@ -77,6 +77,25 @@
   .hp-color-mode { display:flex; gap:8px; flex:0 0 100%; }
   .hp-mode-btn { flex:1; padding:9px 6px; font-size:14px; font-weight:bold; border:2px solid #1D2C4D; border-radius:8px; background:#fff; color:#1D2C4D; cursor:pointer; }
   .hp-mode-btn.active { background:#1D2C4D; color:#fff; }
+  /* HPプレビュー（編集中の内容を、公開ページの見た目で見比べる） */
+  .hp-pv-toggle { display:flex; gap:8px; margin-top:12px; }
+  .hp-pv-tbtn { flex:1; padding:11px 6px; font-size:15px; font-weight:bold; border:2px solid #1D2C4D; border-radius:8px; background:#fff; color:#1D2C4D; cursor:pointer; white-space:nowrap; }
+  .hp-pv-tbtn.active { background:#1D2C4D; color:#fff; }
+  .hp-pv-framebox { margin-top:10px; }
+  #hp-pv-frame { width:100%; height:72vh; border:2px solid #c9d3dd; border-radius:10px; background:#fff; display:block; }
+  /* 狭い幅では「編集／プレビュー」を切り替えて全幅で見る（既定は編集） */
+  @media (max-width:1099px){
+    #view-hp:not(.pv-on) .hp-pv-col { display:none; }
+    #view-hp.pv-on .hp-form-col { display:none; }
+  }
+  /* 広い幅では編集フォームとプレビューを横に並べる（このタブの時だけ全体を広げる） */
+  @media (min-width:1100px){
+    .hp-pv-toggle { display:none; }
+    .wrap.wrap-wide { max-width:1240px; }
+    .hp-layout { display:grid; grid-template-columns:minmax(0,1fr) 460px; gap:20px; align-items:start; }
+    .hp-pv-col { position:sticky; top:12px; }
+    #hp-pv-frame { height:calc(100vh - 160px); min-height:420px; }
+  }
   /* ブロックの止め方セレクタ */
   .seg { display:flex; gap:8px; margin-top:6px; }
   .seg-btn { flex:1; padding:12px 6px; font-size:16px; font-weight:bold; border:2px solid #1D2C4D; border-radius:8px; background:#fff; color:#1D2C4D; cursor:pointer; white-space:nowrap; }
@@ -259,11 +278,25 @@
   <main id="view-hp" class="hidden">
     <h2 class="sec">ホームページの編集</h2>
     <p class="note">文章・写真・並び順・色を直して「保存する」を押すと、公開ページ（ホームページ）に反映されます。保存するまでは、公開ページは変わりません。</p>
-    <p class="note" id="hp-status" style="margin-top:6px;">読み込みます…</p>
-    <div id="hp-editor" style="margin-top:12px;"></div>
-    <button class="btn" type="button" id="hp-save-btn" onclick="saveHpContent()">保存する</button>
-    <p class="note" id="hp-saved" style="margin-top:8px;"></p>
-    <a class="btn sub" href="home-v2.html" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;">公開ページで確認する</a>
+    <div class="hp-pv-toggle" role="group" aria-label="編集とプレビューの切り替え">
+      <button type="button" id="hp-pv-btn-edit" class="hp-pv-tbtn active" onclick="hpPvShow(false)">編集する</button>
+      <button type="button" id="hp-pv-btn-preview" class="hp-pv-tbtn" onclick="hpPvShow(true)">プレビューを見る</button>
+    </div>
+    <div class="hp-layout">
+      <div class="hp-form-col">
+        <p class="note" id="hp-status" style="margin-top:6px;">読み込みます…</p>
+        <div id="hp-editor" style="margin-top:12px;"></div>
+        <button class="btn" type="button" id="hp-save-btn" onclick="saveHpContent()">保存する</button>
+        <p class="note" id="hp-saved" style="margin-top:8px;"></p>
+        <a class="btn sub" href="home-v2.html" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;">公開ページで確認する</a>
+      </div>
+      <aside class="hp-pv-col">
+        <h2 class="sec">ホームページのプレビュー</h2>
+        <p class="note" id="hp-pv-status">読み込みます…</p>
+        <div class="hp-pv-framebox"><iframe id="hp-pv-frame" title="ホームページのプレビュー"></iframe></div>
+        <p class="note" style="margin-top:8px;">プレビューの中のリンクやボタンは押せません（見た目の確認用です）。</p>
+      </aside>
+    </div>
   </main>
 
   <!-- ============ お客様の詳細（共通・アコーディオン） ============ -->
@@ -341,6 +374,8 @@ function showTab(name){
     document.getElementById("view-"+t).classList.toggle("hidden", t!==name);
     document.getElementById("tab-"+t).classList.toggle("active", t===name);
   });
+  const wrapEl = document.querySelector(".wrap");
+  if (wrapEl) wrapEl.classList.toggle("wrap-wide", name === "hp");
   if (name === "hp") loadHpEditor();
   if (name === "cal") renderCalendar();
   glideToTop();
@@ -2072,6 +2107,7 @@ async function loadHpEditor(){
     status.textContent = "台帳から読み込めませんでした。今の公開ページと同じ内容を表示しています。";
   }
   renderHpEditor();
+  hpPvEnsure();
 }
 function hpFieldHtml(key, value){
   const label = HP_TEXT_LABELS[key] || key;
@@ -2095,7 +2131,7 @@ function hpPhotoHtml(key, label, value){
 function hpPoolPick(key){
   const sel = document.querySelector('[data-hp-pool="' + key + '"]');
   const inp = document.querySelector('[data-hp-image="' + key + '"]');
-  if (sel && inp && sel.value){ inp.value = sel.value; hpSyncPreview(inp); }
+  if (sel && inp && sel.value){ inp.value = sel.value; hpSyncPreview(inp); hpPvSchedule(); }
 }
 /* 今の写真のプレビュー。欄にURLが入っていればその画像、空なら標準写真の注記を出す。
    標準写真そのものは公開ページ側に埋め込まれていて管理画面には無いので引っ張らない */
@@ -2346,6 +2382,7 @@ function renderHpEditor(){
     hpSyncPreview(inp);
     inp.addEventListener("input", ()=>hpSyncPreview(inp));
   });
+  hpPvSchedule();
 }
 /* 画面の入力を全部拾って、コンテンツの形に戻す（並び順はDOMの並び＝表示順） */
 function collectHp(){
@@ -2459,6 +2496,203 @@ async function saveHpContent(){
     if (btn) btn.disabled = false;
   }
 }
+
+/* ================= HPプレビュー（編集中の内容を公開ページの見た目で確認） =================
+   公開ページ（home-v2.html）の本文を取り込み、台帳へ取りに行く起動処理だけを
+   止めた形を枠（iframe）に出す。代わりに「今フォームに入っている内容」
+   （保存時に送るのと同じ collectHp() の結果）をそのまま適用するので、
+   保存する前の内容もプレビューに反映される。
+   プレビュー内のリンクは押せない（見た目の確認だけ）。 */
+const HP_PV_HOME_URL = "home-v2.html";
+const HP_PV_LINK_KEYS = { "link-map": true, "link-line": true, "link-blog": true };
+const HP_PV_COLOR_VARS = { navy: "--navy", green: "--green", beige: "--beige" };
+let hpPvHtml = null;     /* 取り込んだ公開ページ（起動処理を止めた形） */
+let hpPvMode = "off";    /* off | loading | live（未保存も反映） | saved（保存済みのみ） */
+let hpPvReady = false;
+let hpPvLast = null;     /* 直近にプレビューへ渡した内容 */
+let hpPvTimer = null;
+let hpPvOrigImg = {};    /* 写真の初期表示（空に戻した時に戻すため） */
+
+function hpPvStable(o){
+  if (o === null || typeof o !== "object") return JSON.stringify(o);
+  if (Array.isArray(o)) return "[" + o.map(hpPvStable).join(",") + "]";
+  return "{" + Object.keys(o).sort().map(k=>JSON.stringify(k) + ":" + hpPvStable(o[k])).join(",") + "}";
+}
+function hpPvSetText(el, text){
+  /* 公開ページ側の setText と同じ扱い（先頭の英語ラベルは残して本文だけ差し替える） */
+  let firstEl = null;
+  for (let i = 0; i < el.childNodes.length; i++){
+    if (el.childNodes[i].nodeType === 1){ firstEl = el.childNodes[i]; break; }
+  }
+  if (firstEl && firstEl.classList && firstEl.classList.contains("en")){
+    while (el.lastChild && el.lastChild !== firstEl) el.removeChild(el.lastChild);
+    String(text).split("\n").forEach((line, idx, arr)=>{
+      el.appendChild(el.ownerDocument.createTextNode(line));
+      if (idx < arr.length - 1) el.appendChild(el.ownerDocument.createElement("br"));
+    });
+  } else {
+    el.innerHTML = String(text == null ? "" : text)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+      .replace(/\n/g, "<br>");
+  }
+}
+function hpPvFrame(){ return document.getElementById("hp-pv-frame"); }
+function hpPvStatus(msg){
+  const s = document.getElementById("hp-pv-status");
+  if (s) s.textContent = msg;
+}
+function hpPvShow(show){
+  const v = document.getElementById("view-hp");
+  if (!v) return;
+  v.classList.toggle("pv-on", !!show);
+  const bE = document.getElementById("hp-pv-btn-edit");
+  const bP = document.getElementById("hp-pv-btn-preview");
+  if (bE) bE.classList.toggle("active", !show);
+  if (bP) bP.classList.toggle("active", !!show);
+  if (show) hpPvEnsure();
+}
+async function hpPvEnsure(){
+  if (hpPvMode !== "off") return;
+  hpPvMode = "loading";
+  hpPvStatus("プレビューを読み込んでいます…");
+  try {
+    const res = await fetch(HP_PV_HOME_URL, { cache: "no-cache" });
+    if (!res.ok) throw new Error("http");
+    let html = await res.text();
+    const re = /if \(document\.readyState === "loading"\) document\.addEventListener\("DOMContentLoaded", boot\);\s*else boot\(\);/;
+    if (!re.test(html)) throw new Error("anchor");
+    html = html.replace(re, "window.luluApplyContent = applyContent;");
+    hpPvHtml = html;
+    hpPvMode = "live";
+    hpPvRender();
+  } catch(e) {
+    /* 次善策：保存済みの公開ページをそのまま枠に出す（未保存の内容は反映されない） */
+    hpPvMode = "saved";
+    hpPvStatus("保存されているホームページを表示しています。編集中の内容は、保存すると反映されます。");
+    const fr = hpPvFrame();
+    if (fr){
+      fr.addEventListener("load", ()=>{ hpPvBlockLinks(); }, { once: true });
+      fr.src = HP_PV_HOME_URL;
+    }
+  }
+}
+function hpPvRender(){
+  const fr = hpPvFrame();
+  if (!fr || hpPvHtml === null) return;
+  const w = fr.contentWindow;
+  const y = (hpPvReady && w) ? (w.scrollY || 0) : 0;
+  hpPvReady = false;
+  const onload = ()=>{
+    fr.removeEventListener("load", onload);
+    hpPvInitFrame();
+    const c = collectHp();
+    hpPvApply(c);
+    hpPvLast = c;
+    const w2 = fr.contentWindow;
+    if (w2 && y) w2.scrollTo(0, y);
+    if (hpPvReady) hpPvStatus("編集中の内容を、そのまま表示しています（保存する前の内容も反映されます）。");
+  };
+  fr.addEventListener("load", onload);
+  fr.srcdoc = hpPvHtml;
+}
+function hpPvInitFrame(){
+  const fr = hpPvFrame();
+  const doc = fr && fr.contentDocument;
+  if (!doc) return;
+  hpPvOrigImg = {};
+  Object.keys(CONTENT_SEED.images).forEach(k=>{
+    const img = doc.querySelector('[data-photo="' + k + '"]');
+    if (img) hpPvOrigImg[k] = img.getAttribute("src");
+  });
+  hpPvBlockLinks();
+  hpPvReady = !!(fr.contentWindow && typeof fr.contentWindow.luluApplyContent === "function");
+}
+function hpPvBlockLinks(){
+  const fr = hpPvFrame();
+  const doc = fr && fr.contentDocument;
+  if (!doc || doc.__luluPvGuard) return;
+  doc.__luluPvGuard = true;
+  doc.addEventListener("click", e=>{
+    const a = e.target && e.target.closest ? e.target.closest("a") : null;
+    if (a){ e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  doc.addEventListener("submit", e=>{ e.preventDefault(); }, true);
+}
+function hpPvApply(c){
+  const fr = hpPvFrame();
+  if (!fr || !fr.contentWindow || typeof fr.contentWindow.luluApplyContent !== "function") return;
+  fr.contentWindow.luluApplyContent(JSON.parse(JSON.stringify(c)));
+}
+function hpPvSchedule(){
+  if (hpPvMode !== "live") return;
+  clearTimeout(hpPvTimer);
+  hpPvTimer = setTimeout(hpPvPush, 450);
+}
+function hpPvPush(){
+  if (hpPvMode !== "live" || !hpPvReady || !HP) return;
+  const next = collectHp();
+  const prev = hpPvLast;
+  if (!prev || hpPvNeedsFull(prev, next)){ hpPvRender(); return; }
+  hpPvApply(next);
+  hpPvFixReverts(prev, next);
+  hpPvLast = next;
+}
+function hpPvNeedsFull(prev, next){
+  /* 追加セクションの増減・並び替え・中身の変更と、繰り返し項目を初期データと
+     同じ内容に戻した時は、差分適用では戻し切れないので枠ごと描き直す */
+  const pIds = prev.sections.map(e=>e.id), nIds = next.sections.map(e=>e.id);
+  if (pIds.join(",") !== nIds.join(",")) return true;
+  for (let i = 0; i < next.sections.length; i++){
+    if (next.sections[i].type && hpPvStable(next.sections[i]) !== hpPvStable(prev.sections[i])) return true;
+  }
+  const names = Object.keys(CONTENT_SEED.groups);
+  for (const name of names){
+    const ns = hpPvStable(next.groups[name]), ps = hpPvStable(prev.groups[name]);
+    if (ns !== ps && ns === hpPvStable(CONTENT_SEED.groups[name])) return true;
+  }
+  return false;
+}
+function hpPvFixReverts(prev, next){
+  const fr = hpPvFrame();
+  const doc = fr && fr.contentDocument;
+  if (!doc) return;
+  /* 文章・リンク先を初期データの内容に戻した時（差分適用では戻らないため） */
+  Object.keys(CONTENT_SEED.texts).forEach(k=>{
+    if (next.texts[k] !== CONTENT_SEED.texts[k]) return;
+    if (prev.texts[k] === CONTENT_SEED.texts[k]) return;
+    if (HP_PV_LINK_KEYS[k]){
+      doc.querySelectorAll('[data-clink="' + k + '"]').forEach(a=>{ a.href = next.texts[k]; });
+    } else {
+      const el = doc.querySelector('[data-ctext="' + k + '"]');
+      if (el) hpPvSetText(el, next.texts[k]);
+    }
+  });
+  /* 色を初期データの色に戻した時 */
+  Object.keys(CONTENT_SEED.colors).forEach(k=>{
+    if (next.colors[k] === CONTENT_SEED.colors[k] && prev.colors[k] !== CONTENT_SEED.colors[k]){
+      doc.documentElement.style.removeProperty(HP_PV_COLOR_VARS[k]);
+    }
+  });
+  /* 写真を空に戻した時（初期表示の写真に戻す） */
+  Object.keys(CONTENT_SEED.images).forEach(k=>{
+    if (next.images[k]) return;
+    if (!prev.images[k]) return;
+    const orig = hpPvOrigImg[k];
+    doc.querySelectorAll('[data-photo="' + k + '"]').forEach(img=>{
+      if (orig) img.src = orig; else img.removeAttribute("src");
+    });
+  });
+}
+/* フォームの入力・変更をプレビューへ連動させる（このタブを開いた時だけ効く） */
+(function(){
+  const v = document.getElementById("view-hp");
+  if (!v) return;
+  const onEdit = e=>{
+    if (e.target && e.target.closest && e.target.closest("#hp-editor")) hpPvSchedule();
+  };
+  v.addEventListener("input", onEdit);
+  v.addEventListener("change", onEdit);
+})();
 </script>
 
 <script>
