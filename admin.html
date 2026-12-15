@@ -64,6 +64,10 @@
   .hp-sec-head .btn { width:auto; margin-top:0; padding:8px 14px; }
   .hp-panel { margin-top:6px; border-top:1px solid #dde4ea; }
   .hp-row { border:1px dashed #c9d3dd; border-radius:8px; padding:4px 10px 10px; margin-top:10px; }
+  /* 写真プレビュー（欄の今の写真。狭幅では欄の下にそのまま積まれる） */
+  .hp-prev { margin-top:8px; }
+  .hp-prev img { width:120px; max-width:100%; height:auto; display:block; border:1px solid #d6dee6; border-radius:6px; }
+  .hp-prev-note { font-size:12px; color:#77808a; }
   .hp-color { display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap; }
   .hp-color:first-child { margin-top:2px; }
   .hp-color-name { width:150px; flex:none; font-size:15px; }
@@ -2084,13 +2088,43 @@ function hpPhotoHtml(key, label, value){
   HP_PHOTO_POOL.forEach(u=>{ opts += '<option value="' + hpEsc(u) + '">' + hpEsc(u.replace("assets/", "")) + "</option>"; });
   return '<label class="fl">' + hpEsc(label) + "（URL）</label>"
     + '<input class="fi" type="text" data-hp-image="' + key + '" value="' + hpEsc(value || "") + '" placeholder="空欄なら今の写真のまま">'
+    + hpPreviewHtml()
     + hpUploadHtml()
     + '<select class="fi" data-hp-pool="' + key + '" onchange="hpPoolPick(\'' + key + "')\" style=\"margin-top:8px;\">" + opts + "</select>";
 }
 function hpPoolPick(key){
   const sel = document.querySelector('[data-hp-pool="' + key + '"]');
   const inp = document.querySelector('[data-hp-image="' + key + '"]');
-  if (sel && inp && sel.value) inp.value = sel.value;
+  if (sel && inp && sel.value){ inp.value = sel.value; hpSyncPreview(inp); }
+}
+/* 今の写真のプレビュー。欄にURLが入っていればその画像、空なら標準写真の注記を出す。
+   標準写真そのものは公開ページ側に埋め込まれていて管理画面には無いので引っ張らない */
+function hpPreviewHtml(){
+  return '<div class="hp-prev"><img alt="今の写真" style="display:none;">'
+    + '<span class="hp-prev-note">標準の写真が表示されています</span></div>';
+}
+function hpFindPreview(inp){
+  for (let n = inp ? inp.nextElementSibling : null; n; n = n.nextElementSibling){
+    if (n.classList && n.classList.contains("hp-prev")) return n;
+    if (n.tagName === "INPUT" || n.tagName === "TEXTAREA" || n.tagName === "LABEL") return null;
+  }
+  return null;
+}
+function hpSyncPreview(inp){
+  const pv = hpFindPreview(inp);
+  if (!pv) return;
+  const img = pv.querySelector("img");
+  const note = pv.querySelector(".hp-prev-note");
+  const v = (inp.value || "").trim();
+  if (v){
+    if (img.getAttribute("src") !== v) img.src = v;
+    img.style.display = "block";
+    if (note) note.style.display = "none";
+  } else {
+    img.removeAttribute("src");
+    img.style.display = "none";
+    if (note){ note.textContent = "標準の写真が表示されています"; note.style.display = ""; }
+  }
 }
 /* 写真のファイル取り込み：選んだ画像を長辺1600px以下に縮小してJPEG化し、
    台帳の uploadPhoto へ送る。返ってきたURLを、直前の写真URL欄へ自動で入れる */
@@ -2184,7 +2218,7 @@ function hpGroupHtml(name){
       } else {
         h += '<input class="fi" type="text" data-hp-gf="' + f.k + '" value="' + hpEsc(v) + '">';
       }
-      if (f.k === "photo") h += hpUploadHtml();
+      if (f.k === "photo") h += hpPreviewHtml() + hpUploadHtml();
     });
     if (name === "links"){
       h += '<label class="note" style="display:block;margin-top:10px;">'
@@ -2209,12 +2243,14 @@ function hpExtraFieldsHtml(entry){
   if (entry.type === "photo"){
     h += '<label class="fl">写真（URL）</label>'
       + '<input class="fi" type="text" data-hp-ximage value="' + hpEsc(entry.image || "") + '">'
+      + hpPreviewHtml()
       + hpUploadHtml();
   }
   if (entry.type === "photos"){
     ["image", "image2", "image3"].forEach((k, i)=>{
       h += '<label class="fl">写真' + (i + 1) + "（URL）</label>"
         + '<input class="fi" type="text" data-hp-x' + k + ' value="' + hpEsc(entry[k] || "") + '">'
+        + hpPreviewHtml()
         + hpUploadHtml();
     });
   }
@@ -2296,6 +2332,19 @@ function renderHpEditor(){
       if (col) col.classList.toggle("hidden", !palette);
       if (txt) txt.classList.toggle("hidden", palette);
     });
+  });
+  /* 写真プレビュー：初期表示＋入力への追随（ファイル送信成功・プール選択も
+     input イベント／hpPoolPick 経由でここへ届く） */
+  box.querySelectorAll(".hp-prev img").forEach(img=>{
+    img.addEventListener("error", ()=>{
+      img.style.display = "none";
+      const note = img.parentElement ? img.parentElement.querySelector(".hp-prev-note") : null;
+      if (note){ note.textContent = "写真を表示できませんでした（URLをご確認ください）"; note.style.display = ""; }
+    });
+  });
+  box.querySelectorAll('[data-hp-image], [data-hp-gf="photo"], [data-hp-ximage], [data-hp-ximage2], [data-hp-ximage3]').forEach(inp=>{
+    hpSyncPreview(inp);
+    inp.addEventListener("input", ()=>hpSyncPreview(inp));
   });
 }
 /* 画面の入力を全部拾って、コンテンツの形に戻す（並び順はDOMの並び＝表示順） */
