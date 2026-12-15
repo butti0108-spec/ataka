@@ -69,10 +69,31 @@
   .hp-color-name { width:150px; flex:none; font-size:15px; }
   .hp-col { width:56px; height:46px; padding:2px; border:2px solid #c9d3dd; border-radius:8px; background:#fff; flex:none; }
   .hp-color .fi { flex:1; min-width:0; }
+  /* 色の入れ方切替（パレット／コード。選んだ方だけ出す） */
+  .hp-color-mode { display:flex; gap:8px; flex:0 0 100%; }
+  .hp-mode-btn { flex:1; padding:9px 6px; font-size:14px; font-weight:bold; border:2px solid #1D2C4D; border-radius:8px; background:#fff; color:#1D2C4D; cursor:pointer; }
+  .hp-mode-btn.active { background:#1D2C4D; color:#fff; }
+  /* ブロックの止め方セレクタ */
+  .seg { display:flex; gap:8px; margin-top:6px; }
+  .seg-btn { flex:1; padding:12px 6px; font-size:16px; font-weight:bold; border:2px solid #1D2C4D; border-radius:8px; background:#fff; color:#1D2C4D; cursor:pointer; white-space:nowrap; }
+  .seg-btn.active { background:#1D2C4D; color:#fff; }
+  /* 設定タブ */
+  .set-dow-head { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .set-dow-head .nm { font-weight:bold; font-size:17px; margin-right:auto; }
+  .set-dow-head label { font-size:15px; white-space:nowrap; }
+  .set-sp-row { display:flex; align-items:center; gap:10px; margin-top:8px; }
+  .set-sp-row .tm { font-size:16px; font-weight:bold; color:#1D2C4D; }
+  .set-sp-row .btn { width:auto; margin-top:0; }
   /* 狭幅（390px未満）ではHP編集の各行を縦積みにして潰れを防ぐ。390pxの見え方は変えない */
   @media (max-width:389px){
     .hp-color-name { flex:0 0 100%; }
     .hp-row .btnrow { flex-direction:column; align-items:stretch; }
+    .hp-color-mode { flex-direction:column; }
+    .hp-mode-btn { flex:none; width:100%; }
+  }
+  /* タブが5つになった分、極狭幅では文字を小さくして1行に収める */
+  @media (max-width:320px){
+    .tabs button { font-size:12px; padding:13px 0; }
   }
   @media (max-width:320px){
     .btn.hp-add-btn { font-size:14px; padding:11px 4px; white-space:nowrap; }
@@ -101,6 +122,7 @@
     <button type="button" id="tab-today" class="active" onclick="showTab('today')">今日の予約</button>
     <button type="button" id="tab-cust" onclick="showTab('cust')">顧客リスト</button>
     <button type="button" id="tab-block" onclick="showTab('block')">ブロック</button>
+    <button type="button" id="tab-settings" onclick="showTab('settings')">設定</button>
     <button type="button" id="tab-hp" onclick="showTab('hp')">HP編集</button>
   </nav>
   <div style="text-align:right;padding:8px 2px 0;">
@@ -136,18 +158,32 @@
   <!-- ============ ブロック（予約を止める） ============ -->
   <main id="view-block" class="hidden">
     <h2 class="sec">予約を止める（ブロック）</h2>
-    <p class="note">日付を選んでボタンを押すだけで、その日・その時間は予約が入らなくなります。予約を入れる必要はありません。</p>
+    <p class="note">日付と止め方（終日／時間）を選んで「ブロック」を押すだけで、その日・その時間は予約が入らなくなります。予約を入れる必要はありません。</p>
     <label class="fl" for="block-date">日付</label>
     <input class="fi" id="block-date" type="date">
-    <button class="btn" type="button" id="closed-add-btn" onclick="addClosedDay()">この日を終日ブロック</button>
-    <label class="fl" for="block-start">開始</label>
-    <input class="fi" id="block-start" type="time">
-    <label class="fl" for="block-end">終了</label>
-    <input class="fi" id="block-end" type="time">
-    <button class="btn sub" type="button" id="block-add-btn" onclick="addTimeBlock()">この時間をブロック</button>
+    <label class="fl">止め方</label>
+    <div class="seg" role="group" aria-label="止め方">
+      <button type="button" id="block-mode-all" class="seg-btn active" onclick="setBlockMode('all')">終日</button>
+      <button type="button" id="block-mode-time" class="seg-btn" onclick="setBlockMode('time')">時間</button>
+    </div>
+    <div id="block-time-fields" class="hidden">
+      <label class="fl" for="block-start">開始</label>
+      <input class="fi" id="block-start" type="time">
+      <label class="fl" for="block-end">終了</label>
+      <input class="fi" id="block-end" type="time">
+    </div>
+    <button class="btn" type="button" id="block-confirm-btn" onclick="confirmBlock()">ブロック</button>
     <h2 class="sec">ブロック中の一覧</h2>
     <div id="block-list"></div>
     <p class="note hidden" id="block-none" style="margin-top:6px;">今ブロックしている日・時間はありません</p>
+  </main>
+
+  <!-- ============ 設定（営業日・営業時間） ============ -->
+  <main id="view-settings" class="hidden">
+    <h2 class="sec">営業日・営業時間の設定</h2>
+    <p class="note">定休日と営業時間は、ここで変えられます。「設定を保存する」を押した時に反映されます。特別営業日は、定休日の曜日でもその日だけ営業する日です（時間は下の「特別営業日の時間」を使います）。</p>
+    <p class="note hidden" id="settings-status" style="margin-top:6px;"></p>
+    <div id="settings-body" style="margin-top:12px;"></div>
   </main>
 
   <!-- ============ ホームページ編集 ============ -->
@@ -210,6 +246,7 @@ let BOOKINGS = [];
 let CONFIG = null;
 let BLOCKS = [];       /* 時間帯ブロック（mode=admin の blocks） */
 let CLOSED_DATES = []; /* 終日ブロック＝臨時休業日（config.closedDates） */
+let SHOP_SETTINGS = null; /* 営業日・営業時間（mode=admin の shopSettings。未対応の台帳では null） */
 
 /* ================= 共通ユーティリティ ================= */
 const DOW = ["日","月","火","水","木","金","土"];
@@ -230,7 +267,7 @@ function showTab(name){
   currentTab = name;
   stopMic();
   resetDetail();
-  ["today","cust","block","hp"].forEach(t=>{
+  ["today","cust","block","settings","hp"].forEach(t=>{
     document.getElementById("view-"+t).classList.toggle("hidden", t!==name);
     document.getElementById("tab-"+t).classList.toggle("active", t===name);
   });
@@ -392,6 +429,7 @@ function renderAdmin(){
   });
   renderCustList(CUSTOMERS);
   renderBlocks();
+  renderSettings();
 }
 function renderCustList(list){
   const cl = document.getElementById("cust-list");
@@ -673,6 +711,7 @@ function mapAdminData(d){
     adminMemo: b.adminMemo || ""
   }));
   CONFIG = d.config || null;
+  SHOP_SETTINGS = d.shopSettings || null;
   BLOCKS = (d.blocks || []).map(b=>({
     id: b.bookingId, date: b.date, time: b.startTime, endTime: b.endTime || ""
   }));
@@ -892,11 +931,22 @@ function renderBlocks(){
   document.getElementById("block-none").classList.toggle("hidden", n > 0);
 }
 let blockBusy = false;
+let blockMode = "all"; /* 止め方：all＝終日／time＝時間帯 */
+function setBlockMode(m){
+  blockMode = m;
+  document.getElementById("block-mode-all").classList.toggle("active", m === "all");
+  document.getElementById("block-mode-time").classList.toggle("active", m === "time");
+  document.getElementById("block-time-fields").classList.toggle("hidden", m !== "time");
+}
+function confirmBlock(){
+  if (blockMode === "time") addTimeBlock();
+  else addClosedDay();
+}
 async function addClosedDay(){
   if (blockBusy) return;
   const ds = document.getElementById("block-date").value;
   if (!ds){ showErrorPopup("日付を選んでください。"); return; }
-  const btn = document.getElementById("closed-add-btn");
+  const btn = document.getElementById("block-confirm-btn");
   blockBusy = true;
   if (btn) btn.disabled = true;
   try {
@@ -941,7 +991,7 @@ async function addTimeBlock(){
   if (!ds){ showErrorPopup("日付を選んでください。"); return; }
   if (!st || !en){ showErrorPopup("開始と終了の時間を入力してください。"); return; }
   if (en <= st){ showErrorPopup("終了は開始より後の時間にしてください。"); return; }
-  const btn = document.getElementById("block-add-btn");
+  const btn = document.getElementById("block-confirm-btn");
   blockBusy = true;
   if (btn) btn.disabled = true;
   try {
@@ -976,6 +1026,170 @@ async function removeTimeBlock(id, btn){
   } finally {
     blockBusy = false;
     if (btn) btn.disabled = false;
+  }
+}
+/* ---- 設定（営業日・営業時間。台帳「設定」シートが正本で、保存は saveShopSettings） ---- */
+const DOW_FULL = ["日曜日","月曜日","火曜日","水曜日","木曜日","金曜日","土曜日"];
+let setSpecialDates = []; /* 特別営業日（編集中の手元リスト。保存で台帳へ送る） */
+let settingsBusy = false;
+function renderSettings(){
+  const body = document.getElementById("settings-body");
+  const status = document.getElementById("settings-status");
+  if (!body) return;
+  if (!SHOP_SETTINGS || !Array.isArray(SHOP_SETTINGS.hours)){
+    /* 台帳が未対応の間は、固まらずにこのタブの中だけで知らせる */
+    body.innerHTML = "";
+    if (status){
+      status.textContent = "この台帳は、まだ設定の読み書きに対応していません。お手数ですが、制作した工房へご連絡ください。";
+      status.classList.remove("hidden");
+    }
+    return;
+  }
+  if (status){ status.textContent = ""; status.classList.add("hidden"); }
+  setSpecialDates = (SHOP_SETTINGS.specialOpenDates || []).slice();
+  let h = "";
+  for (let d = 0; d < 7; d++){
+    const day = SHOP_SETTINGS.hours[d];
+    h += '<div class="hp-sec" data-set-dow="' + d + '">'
+      + '<div class="set-dow-head"><span class="nm">' + DOW_FULL[d] + '</span>'
+      + '<label><input type="radio" name="set-open-' + d + '" value="open" onchange="setDowToggle(' + d + ')"' + (day ? " checked" : "") + '> 営業する</label>'
+      + '<label><input type="radio" name="set-open-' + d + '" value="closed" onchange="setDowToggle(' + d + ')"' + (day ? "" : " checked") + '> 定休日</label>'
+      + '</div>'
+      + '<div data-set-times="' + d + '"' + (day ? "" : ' class="hidden"') + '>'
+      + '<label class="fl" for="set-time-open-' + d + '">開始</label>'
+      + '<input class="fi" type="time" id="set-time-open-' + d + '" data-set-open="' + d + '" value="' + (day ? day.open : "") + '">'
+      + '<label class="fl" for="set-time-close-' + d + '">終了</label>'
+      + '<input class="fi" type="time" id="set-time-close-' + d + '" data-set-close="' + d + '" value="' + (day ? day.close : "") + '">'
+      + '<label class="fl" for="set-time-last-' + d + '">最終受付</label>'
+      + '<input class="fi" type="time" id="set-time-last-' + d + '" data-set-last="' + d + '" value="' + (day ? day.last : "") + '">'
+      + '</div></div>';
+  }
+  const sp = SHOP_SETTINGS.specialHours || {};
+  h += '<h2 class="sec">特別営業日の時間</h2><div class="hp-sec">'
+    + '<label class="fl" for="set-sp-open">開始</label>'
+    + '<input class="fi" type="time" id="set-sp-open" value="' + (sp.open || "") + '">'
+    + '<label class="fl" for="set-sp-close">終了</label>'
+    + '<input class="fi" type="time" id="set-sp-close" value="' + (sp.close || "") + '">'
+    + '<label class="fl" for="set-sp-last">最終受付</label>'
+    + '<input class="fi" type="time" id="set-sp-last" value="' + (sp.last || "") + '">'
+    + '</div>';
+  h += '<h2 class="sec">特別営業日</h2><div class="hp-sec">'
+    + '<div id="set-special-list"></div>'
+    + '<label class="fl" for="set-special-date">日付</label>'
+    + '<input class="fi" type="date" id="set-special-date">'
+    + '<button class="btn sub sm" type="button" onclick="addSpecialDate()">追加</button>'
+    + '</div>';
+  h += '<button class="btn" type="button" id="settings-save-btn" onclick="saveShopSettings()">設定を保存する</button>'
+    + '<p class="note" id="settings-saved" style="margin-top:8px;"></p>';
+  body.innerHTML = h;
+  renderSpecialList();
+}
+function setDowToggle(d){
+  const open = document.querySelector('input[name="set-open-' + d + '"][value="open"]').checked;
+  const box = document.querySelector('[data-set-times="' + d + '"]');
+  if (box) box.classList.toggle("hidden", !open);
+}
+function renderSpecialList(){
+  const box = document.getElementById("set-special-list");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!setSpecialDates.length){
+    box.innerHTML = '<p class="note">特別営業日は、まだありません。</p>';
+    return;
+  }
+  setSpecialDates.slice().sort().forEach(ds=>{
+    const row = document.createElement("div");
+    row.className = "set-sp-row";
+    const span = document.createElement("span");
+    span.className = "tm";
+    span.textContent = fmtDateShort(ds);
+    const btn = document.createElement("button");
+    btn.className = "btn sub sm";
+    btn.type = "button";
+    btn.style.cssText = "width:auto;padding:6px 20px;";
+    btn.textContent = "削除";
+    btn.onclick = ()=>{ setSpecialDates = setSpecialDates.filter(x=>x !== ds); renderSpecialList(); };
+    row.appendChild(span);
+    row.appendChild(btn);
+    box.appendChild(row);
+  });
+}
+function addSpecialDate(){
+  const inp = document.getElementById("set-special-date");
+  const ds = inp ? inp.value : "";
+  if (!ds){ showErrorPopup("日付を選んでください。"); return; }
+  if (setSpecialDates.indexOf(ds) < 0) setSpecialDates.push(ds);
+  if (inp) inp.value = "";
+  renderSpecialList();
+}
+function collectShopSettings(){
+  const hours = [];
+  for (let d = 0; d < 7; d++){
+    const radio = document.querySelector('input[name="set-open-' + d + '"][value="open"]');
+    if (!radio || !radio.checked){ hours.push(null); continue; }
+    hours.push({
+      open: document.querySelector('[data-set-open="' + d + '"]').value,
+      close: document.querySelector('[data-set-close="' + d + '"]').value,
+      last: document.querySelector('[data-set-last="' + d + '"]').value
+    });
+  }
+  return {
+    hours: hours,
+    specialHours: {
+      open: document.getElementById("set-sp-open").value,
+      close: document.getElementById("set-sp-close").value,
+      last: document.getElementById("set-sp-last").value
+    },
+    specialOpenDates: setSpecialDates.slice()
+  };
+}
+function timeToMin(s){ const p = String(s || "").split(":").map(Number); return p.length === 2 ? p[0] * 60 + p[1] : NaN; }
+function checkDayInput(label, open, close, last){
+  if (!open || !close || !last) return label + "の開始・終了・最終受付を全部入れてください。";
+  if (!(timeToMin(open) < timeToMin(close))) return label + "の終了は、開始より後の時間にしてください。";
+  if (timeToMin(last) < timeToMin(open) || timeToMin(last) > timeToMin(close)) return label + "の最終受付は、開始から終了の間の時間にしてください。";
+  return "";
+}
+async function saveShopSettings(){
+  if (settingsBusy || !SHOP_SETTINGS) return;
+  const data = collectShopSettings();
+  for (let d = 0; d < 7; d++){
+    const day = data.hours[d];
+    if (!day) continue;
+    const msg = checkDayInput(DOW_FULL[d], day.open, day.close, day.last);
+    if (msg){ showErrorPopup(msg); return; }
+  }
+  const spMsg = checkDayInput("特別営業日の時間", data.specialHours.open, data.specialHours.close, data.specialHours.last);
+  if (spMsg){ showErrorPopup(spMsg); return; }
+  const btn = document.getElementById("settings-save-btn");
+  const saved = document.getElementById("settings-saved");
+  settingsBusy = true;
+  if (btn) btn.disabled = true;
+  if (saved) saved.textContent = "";
+  try {
+    const res = await apiPost(Object.assign({ action: "saveShopSettings" }, data));
+    if (res && res.ok){
+      if (res.shopSettings) SHOP_SETTINGS = res.shopSettings;
+      renderSettings();
+      const sv = document.getElementById("settings-saved");
+      if (sv) sv.textContent = "保存しました。新しい営業日・営業時間で予約を受け付けます。";
+      return;
+    }
+    if (res && res.error === "forbidden"){ backToKeyGate(); return; }
+    if (res && (res.error === "bad_time" || res.error === "bad_settings" || res.error === "bad_dates")){
+      showErrorPopup("時刻の入れ方に問題がありました。開始・終了・最終受付を見直してください。");
+      return;
+    }
+    if (res && res.error === "bad_range"){ showErrorPopup("終了は、開始より後の時間にしてください。"); return; }
+    if (res && res.error === "bad_last"){ showErrorPopup("最終受付は、開始から終了の間の時間にしてください。"); return; }
+    if (res && res.error === "bad_date"){ showErrorPopup("特別営業日の日付に問題がありました。見直してください。"); return; }
+    popupForResult(res);
+  } catch(e){
+    popupForException(e);
+  } finally {
+    settingsBusy = false;
+    const b2 = document.getElementById("settings-save-btn");
+    if (b2) b2.disabled = false;
   }
 }
 </script>
@@ -1528,9 +1742,13 @@ function renderHpEditor(){
   h += '<h2 class="sec">ページ全体の色</h2><div class="hp-sec">';
   Object.keys(HP_COLOR_LABELS).forEach(k=>{
     const v = HP.colors[k] || "#000000";
-    h += '<div class="hp-color"><span class="hp-color-name">' + hpEsc(HP_COLOR_LABELS[k]) + "</span>"
+    h += '<div class="hp-color" data-hp-color-row="' + k + '"><span class="hp-color-name">' + hpEsc(HP_COLOR_LABELS[k]) + "</span>"
+      + '<div class="hp-color-mode" role="group" aria-label="色の入れ方">'
+      + '<button type="button" class="hp-mode-btn active" data-hp-mode="palette" data-hp-mode-for="' + k + '">カラーパレットで選ぶ</button>'
+      + '<button type="button" class="hp-mode-btn" data-hp-mode="code" data-hp-mode-for="' + k + '">コードで入れる</button>'
+      + '</div>'
       + '<input type="color" class="hp-col" data-hp-color="' + k + '" value="' + hpEsc(v) + '">'
-      + '<input class="fi" type="text" data-hp-color-text="' + k + '" value="' + hpEsc(v) + '"></div>';
+      + '<input class="fi hidden" type="text" data-hp-color-text="' + k + '" value="' + hpEsc(v) + '"></div>';
   });
   h += "</div>";
   /* 追加 */
@@ -1577,6 +1795,20 @@ function renderHpEditor(){
         const c = box.querySelector('[data-hp-color="' + inp.dataset.hpColorText + '"]');
         if (c) c.value = v;
       }
+    });
+  });
+  /* 色の入れ方切替（選んだ方の入力欄だけ出す。値そのものは両欄で連動したまま） */
+  box.querySelectorAll("[data-hp-mode]").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      const k = btn.dataset.hpModeFor;
+      const row = box.querySelector('[data-hp-color-row="' + k + '"]');
+      if (!row) return;
+      row.querySelectorAll("[data-hp-mode]").forEach(b=>b.classList.toggle("active", b === btn));
+      const col = row.querySelector('[data-hp-color="' + k + '"]');
+      const txt = row.querySelector('[data-hp-color-text="' + k + '"]');
+      const palette = btn.dataset.hpMode === "palette";
+      if (col) col.classList.toggle("hidden", !palette);
+      if (txt) txt.classList.toggle("hidden", palette);
     });
   });
 }
