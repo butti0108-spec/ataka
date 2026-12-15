@@ -46,14 +46,16 @@
   .lastbox .lb-v { font-size:17px; font-weight:bold; }
   .hist { border-top:1px solid #dde4ea; padding:8px 0; }
   .hist .hd { color:#555; font-size:15px; }
-  .mic-row { display:flex; gap:10px; align-items:center; margin-top:10px; }
-  .mic { padding:12px 18px; font-size:16px; font-weight:bold; border:none; border-radius:24px; background:#1D2C4D; color:#fff; cursor:pointer; }
+  .mic-row { margin-top:10px; }
+  .mic { padding:12px 18px; font-size:16px; font-weight:bold; border:none; border-radius:24px; background:#1D2C4D; color:#fff; cursor:pointer; white-space:nowrap; }
+  .mic-row .note { display:block; margin-top:8px; }
   .mic.rec { background:#c0392b; }
   .mic:disabled { background:#b9c6d2; }
+  @media (max-width:480px){ .mic{ font-size:14px; padding:12px 12px; } }
   .remind { border:2px dashed #1D2C4D; border-radius:10px; padding:14px; background:#fbfcfe; }
   .remind .mail { background:#fff; border:1px solid #d6dee6; border-radius:8px; padding:12px; margin-top:10px; }
-  .btnrow { display:flex; gap:10px; margin-top:12px; }
-  .btnrow .btn { flex:1; margin-top:0; }
+  .btnrow { display:flex; gap:10px; margin-top:12px; flex-wrap:wrap; }
+  .btnrow .btn { flex:1 1 auto; width:auto; margin-top:0; }
   .confirm-box { background:#eceff5; border-radius:8px; padding:12px; margin-top:10px; }
   /* HP編集 */
   .hp-sec { border:2px solid #d6dee6; border-radius:10px; padding:12px 14px; margin-bottom:12px; background:#fff; }
@@ -62,11 +64,19 @@
   .hp-sec-head .btn { width:auto; margin-top:0; padding:8px 14px; }
   .hp-panel { margin-top:6px; border-top:1px solid #dde4ea; }
   .hp-row { border:1px dashed #c9d3dd; border-radius:8px; padding:4px 10px 10px; margin-top:10px; }
-  .hp-color { display:flex; gap:10px; align-items:center; margin-top:10px; }
+  .hp-color { display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap; }
   .hp-color:first-child { margin-top:2px; }
   .hp-color-name { width:150px; flex:none; font-size:15px; }
   .hp-col { width:56px; height:46px; padding:2px; border:2px solid #c9d3dd; border-radius:8px; background:#fff; flex:none; }
   .hp-color .fi { flex:1; min-width:0; }
+  /* 狭幅（390px未満）ではHP編集の各行を縦積みにして潰れを防ぐ。390pxの見え方は変えない */
+  @media (max-width:389px){
+    .hp-color-name { flex:0 0 100%; }
+    .hp-row .btnrow { flex-direction:column; align-items:stretch; }
+  }
+  @media (max-width:320px){
+    .btn.hp-add-btn { font-size:14px; padding:11px 4px; white-space:nowrap; }
+  }
   footer { padding:18px 16px 26px; text-align:center; font-size:14px; color:#888; }
 </style>
 </head>
@@ -1528,7 +1538,7 @@ function renderHpEditor(){
   Object.keys(HP_EXTRA_TYPES).forEach(t=>{ typeOpts += '<option value="' + t + '">' + hpEsc(HP_EXTRA_TYPES[t]) + "</option>"; });
   h += '<h2 class="sec">セクションの追加</h2><div class="hp-sec">'
     + '<select class="fi" id="hp-add-type">' + typeOpts + "</select>"
-    + '<button class="btn sub sm" type="button" onclick="hpAddSection()">この型でセクションを追加する</button>'
+    + '<button class="btn sub sm hp-add-btn" type="button" onclick="hpAddSection()">この型でセクションを追加する</button>'
     + '<p class="note" style="margin-top:8px;">追加したセクションは一番下に入ります。↑↓で場所を移せます。</p></div>';
   /* セクション一覧 */
   h += '<h2 class="sec">セクション（上から順に表示されます）</h2>';
