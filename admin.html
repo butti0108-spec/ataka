@@ -413,6 +413,12 @@ function renderAdmin(){
   document.getElementById("today-label").textContent = fmtDate(today)+" のご予約です。";
   const box = document.getElementById("today-list");
   box.innerHTML = "";
+  const emptyMsg = document.createElement("p");
+  emptyMsg.className = "note";
+  emptyMsg.id = "today-empty";
+  emptyMsg.textContent = "本日はご予約がありません。";
+  emptyMsg.style.display = "none";
+  box.appendChild(emptyMsg);
   BOOKINGS.slice().sort((a,b)=>a.time<b.time?-1:1).forEach(bk=>{
     const cu = custById(bk.customerId);
     if (!cu) return;
@@ -426,7 +432,9 @@ function renderAdmin(){
       + (bk.optsText ? '<br><span class="last">オプション：'+bk.optsText+"（+"+fmtPrice(bk.optsTotal || 0)+"）</span>" : "");
     b.onclick = ()=>openDetail(cu.id, b, bk.id);
     box.appendChild(b);
+    emptyMsg.style.display = "none";
   });
+  if (!BOOKINGS.length) emptyMsg.style.display = "";
   renderCustList(CUSTOMERS);
   renderBlocks();
   renderSettings();
