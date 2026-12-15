@@ -78,7 +78,9 @@
   .hp-mode-btn { flex:1; padding:9px 6px; font-size:14px; font-weight:bold; border:2px solid #1D2C4D; border-radius:8px; background:#fff; color:#1D2C4D; cursor:pointer; }
   .hp-mode-btn.active { background:#1D2C4D; color:#fff; }
   /* HPプレビュー（編集中の内容を、公開ページの見た目で見比べる） */
-  .hp-pv-toggle { display:flex; gap:8px; margin-top:12px; }
+  /* 編集／プレビューの切り替えは、スクロールしても画面の上に固定されるバーにする
+     （広い幅では切り替え自体が出ないので、その見え方は変わらない） */
+  .hp-pv-toggle { display:flex; gap:8px; position:sticky; top:0; z-index:60; background:#fff; padding:12px 0 10px; border-bottom:2px solid #d6dee6; }
   .hp-pv-tbtn { flex:1; padding:11px 6px; font-size:15px; font-weight:bold; border:2px solid #1D2C4D; border-radius:8px; background:#fff; color:#1D2C4D; cursor:pointer; white-space:nowrap; }
   .hp-pv-tbtn.active { background:#1D2C4D; color:#fff; }
   .hp-pv-framebox { margin-top:10px; }
@@ -2108,6 +2110,7 @@ async function loadHpEditor(){
   }
   renderHpEditor();
   hpPvEnsure();
+  hpLoadDefaultPhotos();
 }
 function hpFieldHtml(key, value){
   const label = HP_TEXT_LABELS[key] || key;
@@ -2133,8 +2136,9 @@ function hpPoolPick(key){
   const inp = document.querySelector('[data-hp-image="' + key + '"]');
   if (sel && inp && sel.value){ inp.value = sel.value; hpSyncPreview(inp); hpPvSchedule(); }
 }
-/* 今の写真のプレビュー。欄にURLが入っていればその画像、空なら標準写真の注記を出す。
-   標準写真そのものは公開ページ側に埋め込まれていて管理画面には無いので引っ張らない */
+/* 今の写真のプレビュー。欄にURLが入っていればその画像、空なら標準写真
+   （公開ページに埋め込まれている初期表示の写真）を小さい画像で出す。
+   標準写真が無い欄・取り込めなかった時は、壊れた画像を出さず注記だけにする */
 function hpPreviewHtml(){
   return '<div class="hp-prev"><img alt="今の写真" style="display:none;">'
     + '<span class="hp-prev-note">標準の写真が表示されています</span></div>';
@@ -2157,10 +2161,68 @@ function hpSyncPreview(inp){
     img.style.display = "block";
     if (note) note.style.display = "none";
   } else {
-    img.removeAttribute("src");
-    img.style.display = "none";
-    if (note){ note.textContent = "標準の写真が表示されています"; note.style.display = ""; }
+    const def = hpDefaultPhotoFor(inp);
+    if (def){
+      if (img.getAttribute("src") !== def) img.src = def;
+      img.style.display = "block";
+      if (note){ note.textContent = "標準の写真です"; note.style.display = ""; }
+    } else {
+      img.removeAttribute("src");
+      img.style.display = "none";
+      if (note){ note.textContent = "標準の写真が表示されています"; note.style.display = ""; }
+    }
   }
+}
+/* 標準写真（公開ページの初期表示の写真）。HPプレビューと同じ取得を使い回して、
+   公開ページ本文を取り込み、写真だけを抜き出しておく。コース写真は、公開ページの
+   コース一覧の並び（＝編集欄の並び）と行どうしを対応させる。文字だけの行
+   （サムネイル文字）は写真が無いので null のまま（注記表示になる） */
+let HP_DEFAULT_PHOTOS = null;   /* { images:{key:src}, courses:[src|null, ...] } */
+let hpDefaultsState = "idle";   /* idle | loading | ready | failed */
+function hpLoadDefaultPhotos(){
+  if (hpDefaultsState === "loading" || hpDefaultsState === "ready") return;
+  hpDefaultsState = "loading";
+  hpFetchHomeHtml_().then(html=>{
+    try {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const images = {};
+      Object.keys(CONTENT_SEED.images).forEach(k=>{
+        const el = doc.querySelector('[data-photo="' + k + '"]');
+        const src = el ? el.getAttribute("src") : "";
+        if (src) images[k] = src;
+      });
+      const courses = [];
+      doc.querySelectorAll('[data-cgroup="courses"] li').forEach(li=>{
+        const el = li.querySelector("img[data-cphoto]");
+        courses.push(el ? (el.getAttribute("src") || null) : null);
+      });
+      HP_DEFAULT_PHOTOS = { images: images, courses: courses };
+      hpDefaultsState = "ready";
+    } catch(e) {
+      hpDefaultsState = "failed";
+    }
+    hpRefreshPreviews();
+  }).catch(()=>{ hpDefaultsState = "failed"; });
+}
+function hpDefaultPhotoFor(inp){
+  if (!HP_DEFAULT_PHOTOS || !inp) return null;
+  if (inp.dataset.hpImage) return HP_DEFAULT_PHOTOS.images[inp.dataset.hpImage] || null;
+  if (inp.dataset.hpGf === "photo"){
+    const box = inp.closest ? inp.closest('[data-hp-group="courses"]') : null;
+    const row = inp.closest ? inp.closest("[data-hp-grow]") : null;
+    if (!box || !row) return null;
+    const rows = box.querySelectorAll("[data-hp-grow]");
+    for (let i = 0; i < rows.length; i++){
+      if (rows[i] === row){
+        return i < HP_DEFAULT_PHOTOS.courses.length ? HP_DEFAULT_PHOTOS.courses[i] : null;
+      }
+    }
+  }
+  return null;
+}
+function hpRefreshPreviews(){
+  document.querySelectorAll('[data-hp-image], [data-hp-gf="photo"], [data-hp-ximage], [data-hp-ximage2], [data-hp-ximage3]')
+    .forEach(inp=>hpSyncPreview(inp));
 }
 /* 写真のファイル取り込み：選んだ画像を長辺1600px以下に縮小してJPEG化し、
    台帳の uploadPhoto へ送る。返ってきたURLを、直前の写真URL欄へ自動で入れる */
@@ -2551,14 +2613,23 @@ function hpPvShow(show){
   if (bP) bP.classList.toggle("active", !!show);
   if (show) hpPvEnsure();
 }
+/* 公開ページ本文の取得（HPプレビューと標準写真の抜き出しで共有し、1回だけ取る。
+   失敗したら次に必要になった時に取り直せるよう、約束を破棄する） */
+let hpHomeHtmlPromise = null;
+function hpFetchHomeHtml_(){
+  if (!hpHomeHtmlPromise){
+    hpHomeHtmlPromise = fetch(HP_PV_HOME_URL, { cache: "no-cache" })
+      .then(res=>{ if (!res.ok) throw new Error("http"); return res.text(); });
+    hpHomeHtmlPromise.catch(()=>{ hpHomeHtmlPromise = null; });
+  }
+  return hpHomeHtmlPromise;
+}
 async function hpPvEnsure(){
   if (hpPvMode !== "off") return;
   hpPvMode = "loading";
   hpPvStatus("プレビューを読み込んでいます…");
   try {
-    const res = await fetch(HP_PV_HOME_URL, { cache: "no-cache" });
-    if (!res.ok) throw new Error("http");
-    let html = await res.text();
+    let html = await hpFetchHomeHtml_();
     const re = /if \(document\.readyState === "loading"\) document\.addEventListener\("DOMContentLoaded", boot\);\s*else boot\(\);/;
     if (!re.test(html)) throw new Error("anchor");
     html = html.replace(re, "window.luluApplyContent = applyContent;");
