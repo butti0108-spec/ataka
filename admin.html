@@ -2040,18 +2040,6 @@ const HP_GROUP_FIELDS = {
   reviews: [{ k: "name", label: "お名前" }, { k: "when", label: "時期（例：1か月前）" },
             { k: "body", label: "本文", area: 1 }]
 };
-/* 写真プール（リポジトリ内の assets/ から選ぶ。URLを直接書いてもよい） */
-const HP_PHOTO_POOL = [
-  "assets/blog_hero_img4767.jpeg", "assets/blog_img4831.jpg", "assets/blog_portrait_ataka.jpg",
-  "assets/blog_service_bodymente.jpeg", "assets/blog_service_conditioning.jpg",
-  "assets/blog_service_fatigue.jpg", "assets/blog_service_recovery.jpg",
-  "assets/blog_service_seitai.jpg", "assets/blog_service_shinkyu.jpeg",
-  "assets/blog_service_sleep.jpg", "assets/blog_service_training.jpg",
-  "assets/dreamcoaching_portrait.jpg",
-  "assets/hpb_main1_C056092803.jpg", "assets/hpb_main2_C056093319.jpg", "assets/hpb_main3_C064009347.jpg",
-  "assets/hpb_mood1_C063058245.jpg", "assets/hpb_mood2_C063058466.jpg", "assets/hpb_mood3_C052475251.jpg",
-  "assets/hpb_portrait_C056727474.jpg", "assets/hpb_staff_portrait_C056889957.jpg"
-];
 const HP_EXTRA_TYPES = {
   notice: "お知らせ型（見出し＋文章）", photo: "写真と文章型", text: "文章だけ型",
   contact: "住所・連絡先型", photos: "写真複数枚型（最大3枚）"
@@ -2123,18 +2111,10 @@ function hpFieldHtml(key, value){
     + '<input class="fi" type="text" data-hp-text="' + key + '" value="' + hpEsc(v) + '">';
 }
 function hpPhotoHtml(key, label, value){
-  let opts = '<option value="">写真プールから選ぶ（選ぶとURLが入ります）</option>';
-  HP_PHOTO_POOL.forEach(u=>{ opts += '<option value="' + hpEsc(u) + '">' + hpEsc(u.replace("assets/", "")) + "</option>"; });
   return '<label class="fl">' + hpEsc(label) + "（URL）</label>"
     + '<input class="fi" type="text" data-hp-image="' + key + '" value="' + hpEsc(value || "") + '" placeholder="空欄なら今の写真のまま">'
     + hpPreviewHtml()
-    + hpUploadHtml()
-    + '<select class="fi" data-hp-pool="' + key + '" onchange="hpPoolPick(\'' + key + "')\" style=\"margin-top:8px;\">" + opts + "</select>";
-}
-function hpPoolPick(key){
-  const sel = document.querySelector('[data-hp-pool="' + key + '"]');
-  const inp = document.querySelector('[data-hp-image="' + key + '"]');
-  if (sel && inp && sel.value){ inp.value = sel.value; hpSyncPreview(inp); hpPvSchedule(); }
+    + hpUploadHtml();
 }
 /* 今の写真のプレビュー。欄にURLが入っていればその画像、空なら標準写真
    （公開ページに埋め込まれている初期表示の写真）を小さい画像で出す。
@@ -2431,8 +2411,8 @@ function renderHpEditor(){
       if (txt) txt.classList.toggle("hidden", palette);
     });
   });
-  /* 写真プレビュー：初期表示＋入力への追随（ファイル送信成功・プール選択も
-     input イベント／hpPoolPick 経由でここへ届く） */
+  /* 写真プレビュー：初期表示＋入力への追随（ファイル送信成功も
+     input イベント経由でここへ届く） */
   box.querySelectorAll(".hp-prev img").forEach(img=>{
     img.addEventListener("error", ()=>{
       img.style.display = "none";
