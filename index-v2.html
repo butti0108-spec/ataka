@@ -291,32 +291,6 @@ const OPTION_LOCAL = [
   { grp:"オリジナルグッズ", id:"o17", name:"オリジナルグッズ luluTシャツ【半袖】（黒 or 白：XS / S / M / L / XL / XXL / XXXL）", disp:"<span class=\"kb kb-sp\">オリジナルグッズ luluTシャツ【半袖】<br>（黒 or 白：XS / S / M / L / XL / XXL / XXXL）</span><span class=\"kb kb-pc\">オリジナルグッズ luluTシャツ【半袖】（黒 or 白：XS / S / M / L / XL / XXL / XXXL）</span>", price:4500, max:3 },
   { grp:"オリジナルグッズ", id:"o18", name:"オリジナルグッズ luluステッカー（ホワイト・ダークグレー）", disp:"<span class=\"kb kb-sp\">オリジナルグッズ luluステッカー<br>（ホワイト・ダークグレー）</span><span class=\"kb kb-pc\">オリジナルグッズ luluステッカー（ホワイト・ダークグレー）</span>", price:300, max:3 }
 ];
-const CUSTOMERS = [
-  { id:"u1", name:"山田花子（サンプル）", tel:"090-0000-1111", mail:"hanako@example.jp",
-    profile:"会社員。デスクワーク中心。慢性的に首・肩が重い。月1回ペース希望。",
-    karte:"首肩まわりの緊張が強い。施術後は可動域が広がったと実感あり。次回は骨盤まわりも確認。",
-    visits:[ {date:"2026-10-08", courseId:"c2"}, {date:"2026-09-10", courseId:"c2"}, {date:"2026-08-12", courseId:"c4"} ] },
-  { id:"u2", name:"佐藤健一（サンプル）", tel:"090-0000-2222", mail:"kenichi@example.jp",
-    profile:"週末にランニング。腰の張りが出やすい。大会前の調整で来店。",
-    karte:"腰椎まわりの張り。左側がやや強い。走り方の癖も確認済み。次回は足首も見る。",
-    visits:[ {date:"2026-10-22", courseId:"c3"}, {date:"2026-09-25", courseId:"c1"} ] },
-  { id:"u3", name:"鈴木美香（サンプル）", tel:"090-0000-3333", mail:"mika@example.jp",
-    profile:"子育て中。抱っこで腕と腰に負担。短時間コースを平日に利用。",
-    karte:"右腕の疲労と腰の重さ。本人は時短ケアで十分に楽になるとのこと。",
-    visits:[ {date:"2026-10-29", courseId:"c5"}, {date:"2026-10-15", courseId:"c5"} ] },
-  { id:"u4", name:"田中翔太（サンプル）", tel:"090-0000-4444", mail:"shota@example.jp",
-    profile:"学生アスリート（サッカー）。練習後のケアと怪我予防。",
-    karte:"太もも裏の張り。根本改善コースで全身調整＋自宅エクササイズ提案済み。",
-    visits:[ {date:"2026-10-30", courseId:"c1"} ] }
-];
-/* 今日の予約サンプル（日付は表示時に「今日」へ差し替える） */
-const BOOKINGS = [
-  { time:"10:00", customerId:"u1", courseId:"c2" },
-  { time:"11:30", customerId:"u2", courseId:"c3" },
-  { time:"14:00", customerId:"u3", courseId:"c5" },
-  { time:"16:00", customerId:"u4", courseId:"c1" },
-  { time:"18:30", customerId:"u1", courseId:"c4" }
-];
 const OPEN_HOUR = 10; /* 枠表の先頭 */
 const GRID_LAST_MIN = 21 * 60; /* 枠表の最終行（開始時刻）。台帳の最終受付は水・木の21:00が最遅のため、行は21:00まで作る */
 
@@ -325,7 +299,6 @@ const DOW = ["日","月","火","水","木","金","土"];
 function fmtDate(d){ return d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日（"+DOW[d.getDay()]+"）"; }
 function fmtPrice(n){ return "¥"+n.toLocaleString("ja-JP"); }
 function courseById(id){ return COURSES.find(c=>c.id===id); }
-function custById(id){ return CUSTOMERS.find(c=>c.id===id); }
 function endTime(start, minutes){
   const [h,m] = start.split(":").map(Number);
   const t = h*60+m+minutes;
