@@ -474,35 +474,60 @@ async function loadCatalog(){
   }
 }
 
-/* ---- 空き枠（コース×日付で台帳に聞く。枠表に出る14日分をまとめて先読みする） ---- */
+/* ---- 空き枠（コース×日付で台帳に聞く。枠表に出る14日分をまとめて取得する） ---- */
 let slotsCache = { courseId: null, byDate: {} };
-let slotsLoading = false;
+let slotsLoading = false;   /* ユーザー操作で取得中か（コースボタンの連打防止） */
+let slotsInflight = {};     /* courseId -> 取得中のPromise（先読みとクリックで同じ取得を共有する） */
 function slotFree(d, t){
   if (!state.course || slotsCache.courseId !== state.course) return false;
   const set = slotsCache.byDate[padDateKey(d)];
   return !!set && set.has(t);
 }
+/* 取得の実体。成功したらキャッシュへ入れる。失敗したら例外を投げる（表示は呼び出し側の役目） */
+function fetchSlotsShared(courseId){
+  if (slotsCache.courseId === courseId) return Promise.resolve(true);
+  let p = slotsInflight[courseId];
+  if (!p){
+    p = (async ()=>{
+      const results = await Promise.all(days.map(d=> apiGet({ mode:"slots", courseId: courseId, date: padDateKey(d) })));
+      const byDate = {};
+      results.forEach((res, i)=>{
+        if (!res || res.ok !== true || !Array.isArray(res.slots)){
+          const e = new Error("badslots"); e.kind = "contact"; throw e;
+        }
+        byDate[padDateKey(days[i])] = new Set(res.slots.map(s=>s.time));
+      });
+      slotsCache = { courseId: courseId, byDate: byDate };
+      return true;
+    })();
+    slotsInflight[courseId] = p;
+    const clear = ()=>{ if (slotsInflight[courseId] === p) delete slotsInflight[courseId]; };
+    p.then(clear, clear);
+  }
+  return p;
+}
 async function ensureSlots(courseId, force){
   if (!force && slotsCache.courseId === courseId) return true;
-  if (slotsLoading) return false;
-  slotsLoading = true;
+  if (force){
+    /* 読み直し：古いキャッシュと進行中の取得は切り捨てて、取り直す */
+    if (slotsCache.courseId === courseId) slotsCache = { courseId: null, byDate: {} };
+    delete slotsInflight[courseId];
+  }
   try {
-    const results = await Promise.all(days.map(d=> apiGet({ mode:"slots", courseId: courseId, date: padDateKey(d) })));
-    const byDate = {};
-    results.forEach((res, i)=>{
-      if (!res || res.ok !== true || !Array.isArray(res.slots)){
-        const e = new Error("badslots"); e.kind = "contact"; throw e;
-      }
-      byDate[padDateKey(days[i])] = new Set(res.slots.map(s=>s.time));
-    });
-    slotsCache = { courseId: courseId, byDate: byDate };
-    return true;
+    await fetchSlotsShared(courseId);
+    return slotsCache.courseId === courseId;
   } catch(e){
     showErrorPopup(e && e.kind === "network" ? POPUP_RETRY_SLOTS : POPUP_CONTACT);
     return false;
-  } finally {
-    slotsLoading = false;
   }
+}
+/* 先読み：ページを開いた直後から、おすすめコースの枠を裏で取得しておく。
+   お客様がコースを選ぶ頃には用意ができている形にする。
+   裏の取得が失敗しても静かに諦める（選んだ時に取り直し、その時だけ失敗表示を出す） */
+function prefetchSlots(){
+  const first = COURSES.find(c=>c.feat) || COURSES[0];
+  if (!first) return;
+  fetchSlotsShared(first.id).catch(()=>{});
 }
 </script>
 
@@ -648,6 +673,7 @@ function renderCourses(){
       + '<div class="cfoot"><button type="button" class="book-btn">予約する</button></div>';
     d.querySelector(".book-btn").onclick = async ()=>{
       if (slotsLoading) return;
+      slotsLoading = true;
       state.course = c.id;
       renderOptions();
       renderCourses();
@@ -655,6 +681,7 @@ function renderCourses(){
       const slEl = document.getElementById("slots-loading");
       if (slEl) slEl.style.display = "block";
       const okLoad = await ensureSlots(c.id);
+      slotsLoading = false;
       if (slEl) slEl.style.display = "none";
       document.querySelectorAll(".book-btn").forEach(b=>{ b.disabled = false; });
       if (!okLoad) return;
@@ -1000,6 +1027,7 @@ function glideToField(anchor){
   renderOptions();
   goStep(1);
   loadCatalog();
+  prefetchSlots();
 })();
 </script>
 </body>
