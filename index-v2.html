@@ -184,6 +184,7 @@
       <p class="note" style="margin-bottom:12px;">初めての方は「感動体験トライアルコース（60分）」からどうぞ。</p>
       <p class="note" style="margin-bottom:12px;">※ 当施設は駐車場がございません。お車でお越しの方は、近隣のコインパーキングをご利用ください。</p>
       <div id="course-list"></div>
+      <p id="slots-loading" class="note" style="display:none;text-align:center;margin-top:16px;">空き時間を確認中</p>
     </section>
 
     <!-- STEP2 日時 -->
@@ -416,6 +417,47 @@ function buildCatalog(apiCourses, apiOptions){
   apiOptions.forEach(a=>{ if (!seenO[a.optionId]) mergedO.push(mergeOption({}, a)); });
   OPTIONS = mergedO;
 }
+/* ---- 初期表示用の予備カタログ（台帳の現行内容の控え・2026-12-17時点） ----
+   ページを開いた瞬間にコース一覧を出すためのもの。台帳は応答に数秒かかるため、
+   まずこの予備で表示し、台帳からの取得が返ってきたらその内容で更新する（台帳が正）。
+   取得に失敗した場合は、この予備のまま予約を続けられる。
+   台帳のコース・料金を変えたら、この控えも合わせて直すこと。 */
+const FALLBACK_CATALOG = {
+  courses: [
+    { courseId:"c1", name:"プロアスリート コンディショニング体験コース", minutes:100, price:13000, note:"", displayMinutes:100 },
+    { courseId:"c2", name:"個別症状徹底解決コース", minutes:80, price:11000, note:"", displayMinutes:80 },
+    { courseId:"c3", name:"感動体験トライアルコース", minutes:60, price:9000, note:"", displayMinutes:60 },
+    { courseId:"c4", name:"ツライ部分に集中・ポイントケアコース", minutes:50, price:6500, note:"", displayMinutes:40 },
+    { courseId:"c5", name:"only U-23コース", minutes:20, price:3500, note:"", displayMinutes:20 },
+    { courseId:"c6", name:"美容鍼 プレミアムコース 100本", minutes:50, price:16000, note:"", displayMinutes:50 },
+    { courseId:"c7", name:"美容鍼 スタンダードコース 50本", minutes:40, price:11000, note:"", displayMinutes:40 },
+    { courseId:"c8", name:"美容鍼 トライアルコース 20本", minutes:30, price:5500, note:"", displayMinutes:30 },
+    { courseId:"c9", name:"リカバリーコンプレッションブーツ（Normatec）", minutes:20, price:3000, note:"", displayMinutes:20 }
+  ],
+  options: [
+    { optionId:"o1", name:"【初回の方にオススメ】気づいていない問題を見つけるために…カラダの問題抽出チェック", price:3000, maxQty:1, addMinutes:0 },
+    { optionId:"o2", name:"鍼治療（BODY）", price:2000, maxQty:1, addMinutes:0 },
+    { optionId:"o3", name:"【治療効果持続】ホームケア・セルフエクササイズ指導《宿題》提案", price:1000, maxQty:1, addMinutes:0 },
+    { optionId:"o4", name:"【立ち仕事の方必見！むくみ解消】下半身リカバリーコンプレッションブーツ（Normatec）", price:3000, maxQty:1, addMinutes:0 },
+    { optionId:"o5", name:"【脂肪・皮膚の癒着リリース】シリコンカッピングケア", price:3000, maxQty:1, addMinutes:0 },
+    { optionId:"o6", name:"【脂肪・皮膚の癒着リリース】筋膜カッサ・ガビランケア", price:3000, maxQty:1, addMinutes:0 },
+    { optionId:"o7", name:"【即効性◎時短！ケアとの相乗効果バツグン！】深部まで届く！腰背部・モモ裏マッサージガン施術", price:1500, maxQty:1, addMinutes:0 },
+    { optionId:"o8", name:"【リラックス！快眠へ…】アロマオイルケア", price:1000, maxQty:1, addMinutes:0 },
+    { optionId:"o9", name:"【睡眠導入】カラダの緊張解放 頭皮鍼", price:2500, maxQty:1, addMinutes:0 },
+    { optionId:"o10", name:"【抜け毛が気になる方へ】頭皮刺激！髪養鍼", price:2500, maxQty:1, addMinutes:0 },
+    { optionId:"o11", name:"【眼精疲労】側頭部筋緊張に！視界がスッキリ！視爽鍼", price:2500, maxQty:1, addMinutes:0 },
+    { optionId:"o12", name:"【ラインアップ、目ぱっちり】月に1回必須！美容鍼トライアル《20本》", price:5500, maxQty:1, addMinutes:0 },
+    { optionId:"o13", name:"オリジナルグッズ luluキャップ（黒 or ベージュ / フリーサイズ）", price:3300, maxQty:3, addMinutes:0 },
+    { optionId:"o14", name:"オリジナルグッズ luluトートバッグ（大サイズ）", price:2600, maxQty:3, addMinutes:0 },
+    { optionId:"o15", name:"オリジナルグッズ luluトートバッグ（小サイズ）", price:2100, maxQty:3, addMinutes:0 },
+    { optionId:"o16", name:"オリジナルグッズ luluTシャツ【長袖】（黒 or 白：XS / S / M / L / XL / XXL / XXXL）", price:5000, maxQty:3, addMinutes:0 },
+    { optionId:"o17", name:"オリジナルグッズ luluTシャツ【半袖】（黒 or 白：XS / S / M / L / XL / XXL / XXXL）", price:4500, maxQty:3, addMinutes:0 },
+    { optionId:"o18", name:"オリジナルグッズ luluステッカー（ホワイト・ダークグレー）", price:300, maxQty:3, addMinutes:0 }
+  ]
+};
+function applyFallbackCatalog(){
+  buildCatalog(FALLBACK_CATALOG.courses, FALLBACK_CATALOG.options);
+}
 async function loadCatalog(){
   try {
     const cr = await apiGet({ mode:"courses" });
@@ -610,7 +652,10 @@ function renderCourses(){
       renderOptions();
       renderCourses();
       document.querySelectorAll(".book-btn").forEach(b=>{ b.disabled = true; });
+      const slEl = document.getElementById("slots-loading");
+      if (slEl) slEl.style.display = "block";
       const okLoad = await ensureSlots(c.id);
+      if (slEl) slEl.style.display = "none";
       document.querySelectorAll(".book-btn").forEach(b=>{ b.disabled = false; });
       if (!okLoad) return;
       goStep(2);
@@ -950,6 +995,9 @@ function glideToField(anchor){
   for (let i=0;i<14;i++){ days.push(new Date(today.getFullYear(), today.getMonth(), today.getDate()+i)); }
   state.date = days[0]; state.dateStr = dateKey(days[0]);
   renderDates();
+  applyFallbackCatalog();
+  renderCourses();
+  renderOptions();
   goStep(1);
   loadCatalog();
 })();
