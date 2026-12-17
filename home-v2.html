@@ -872,14 +872,22 @@ My entire body feels significantly lighter and completely relieved of tension. A
     try { if(navigator.vibrate){ navigator.vibrate(15); } } catch(e){}
   }
   handle.addEventListener('pointerdown', function(e){
-    hPress = { startX: e.clientX, startY: e.clientY,
+    if(hPress){ return; }  /* a press is already in progress: ignore extra pointers */
+    hPress = { startX: e.clientX, startY: e.clientY, pointerId: e.pointerId,
                centerY: handle.getBoundingClientRect().top + handle.offsetHeight / 2,
                picked: false, maxMove: 0 };
+    /* Capture the pointer so move/up/cancel keep reaching the handle even
+       when the pointer races ahead of it or leaves it mid-drag. Without
+       capture those events land on whatever is under the pointer, the
+       release is never seen here, and the tab stays stranded mid-screen
+       with its inline left/top still set. */
+    try { handle.setPointerCapture(e.pointerId); } catch(err){}
     if(hHoldTimer){ clearTimeout(hHoldTimer); }
     hHoldTimer = setTimeout(pickUpHandle, 380);
   });
   handle.addEventListener('pointermove', function(e){
     if(!hPress){ return; }
+    if(hPress.pointerId !== undefined && e.pointerId !== hPress.pointerId){ return; }
     var dy = e.clientY - hPress.startY;
     var dx = e.clientX - hPress.startX;
     var dist = Math.max(Math.abs(dx), Math.abs(dy));
@@ -903,18 +911,22 @@ My entire body feels significantly lighter and completely relieved of tension. A
   function endHandlePress(){
     if(hHoldTimer){ clearTimeout(hHoldTimer); hHoldTimer = null; }
     if(!hPress){ return; }
+    var press = hPress;
     handle.classList.remove('dragging');
-    if(hPress.picked || hPress.maxMove > 10){
+    if(press.picked || press.maxMove > 10){
       /* Picked up (even if dropped in place) or brushed aside: not a tap. */
       suppressHandleClickUntil = Date.now() + 400;
     }
-    if(hPress.picked){
+    if(press.picked){
       var vw2 = window.innerWidth;
       var r2 = handle.getBoundingClientRect();
       var toLeft = (r2.left + r2.width / 2) < vw2 / 2;
       handle.classList.add('snapping');
       handle.style.left = (toLeft ? 0 : vw2 - r2.width) + 'px';
       setTimeout(function(){
+        /* A new press began while this snap was settling: it owns the
+           handle now, so this stale snap must not move or save anything. */
+        if(hPress && hPress !== press){ handle.classList.remove('snapping'); return; }
         handle.classList.remove('snapping');
         handle.classList.toggle('on-left', toLeft);
         document.body.classList.toggle('panel-left', toLeft);
@@ -923,14 +935,25 @@ My entire body feels significantly lighter and completely relieved of tension. A
         storeHandlePos();
       }, 280);
     }
+    try {
+      if(press.pointerId !== undefined && handle.hasPointerCapture && handle.hasPointerCapture(press.pointerId)){
+        handle.releasePointerCapture(press.pointerId);
+      }
+    } catch(err){}
     hPress = null;
   }
-  handle.addEventListener('pointerup', endHandlePress);
-  handle.addEventListener('pointercancel', function(){
-    if(hHoldTimer){ clearTimeout(hHoldTimer); hHoldTimer = null; }
-    handle.classList.remove('dragging');
-    hPress = null;
-  });
+  function endHandlePressFor(e){
+    if(hPress && hPress.pointerId !== undefined && e.pointerId !== hPress.pointerId){ return; }
+    endHandlePress();
+  }
+  handle.addEventListener('pointerup', endHandlePressFor);
+  /* A cancelled press (gesture taken over, pointer lost) must settle the
+     tab exactly like a release — snap to the nearest edge and save — never
+     leave it parked mid-screen with inline left/top still set. */
+  handle.addEventListener('pointercancel', endHandlePressFor);
+  /* Losing the window mid-drag (Alt-Tab, notification) can swallow the
+     release too: settle the tab the same way instead of stranding it. */
+  window.addEventListener('blur', endHandlePress);
 
   function setActive(id){
     buttons.forEach(function(b){
