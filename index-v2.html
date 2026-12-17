@@ -18,6 +18,8 @@
   .tabs button.active { background:#1D2C4D; color:#fff; }
   main { padding:16px; }
   .note { font-size:14px; color:#555; }
+  /* 空き時間の確認中：コース一覧の一番下に出すと画面の外で見えないため、押した瞬間に画面の下部へ固定して出す */
+  #slots-loading { position:fixed; left:50%; bottom:26px; transform:translateX(-50%); z-index:90; margin:0; background:#1D2C4D; color:#fff; font-size:14.5px; font-weight:700; letter-spacing:.05em; padding:13px 26px; border-radius:999px; box-shadow:0 8px 28px rgba(19,30,53,.35); white-space:nowrap; pointer-events:none; }
   /* 進み具合 */
   /* 短いステップ（確認・完了）でも進捗バーが画面の一番上まで届くよう、表示領域の高さを確保する */
   #view-book { min-height:100vh; }
@@ -184,7 +186,7 @@
       <p class="note" style="margin-bottom:12px;">初めての方は「感動体験トライアルコース（60分）」からどうぞ。</p>
       <p class="note" style="margin-bottom:12px;">※ 当施設は駐車場がございません。お車でお越しの方は、近隣のコインパーキングをご利用ください。</p>
       <div id="course-list"></div>
-      <p id="slots-loading" class="note" style="display:none;text-align:center;margin-top:16px;">空き時間を確認中</p>
+      <p id="slots-loading" style="display:none;">空き時間を確認中</p>
     </section>
 
     <!-- STEP2 日時 -->
@@ -647,12 +649,14 @@ function renderCourses(){
     d.querySelector(".book-btn").onclick = async ()=>{
       if (slotsLoading) return;
       slotsLoading = true;
+      /* 押した瞬間に「空き時間を確認中」を出す（枠が描画された時点で消す）。
+         先読み済みで即表示できる時は、表示の切り替えが同じフレームで終わるためチラつかない */
+      const slEl = document.getElementById("slots-loading");
+      if (slEl) slEl.style.display = "block";
       state.course = c.id;
       renderOptions();
       renderCourses();
       document.querySelectorAll(".book-btn").forEach(b=>{ b.disabled = true; });
-      const slEl = document.getElementById("slots-loading");
-      if (slEl) slEl.style.display = "block";
       const okLoad = await ensureSlots(c.id);
       slotsLoading = false;
       if (slEl) slEl.style.display = "none";
