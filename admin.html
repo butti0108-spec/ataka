@@ -182,11 +182,12 @@
 </head>
 <body>
 <div class="wrap">
-<div id="key-gate" style="display:none;position:fixed;inset:0;background:#F4F6F9;z-index:9000;padding:24px 18px;overflow:auto;">
+<div id="key-gate" style="display:block;position:fixed;inset:0;background:#F4F6F9;z-index:9000;padding:24px 18px;overflow:auto;">
   <div style="max-width:420px;margin:36px auto;background:#fff;border-radius:14px;padding:26px 22px;box-shadow:0 8px 28px rgba(20,30,50,.12);">
     <h2 style="font-size:19px;margin:0 0 8px;">管理画面のパスワード</h2>
     <p style="font-size:14px;line-height:1.7;color:#445;margin:0 0 14px;">この画面はお店専用です。お伝えしてあるパスワードを入力してください。</p>
     <p id="key-gate-msg" style="display:none;font-size:14px;color:#B00020;line-height:1.6;margin:0 0 10px;"></p>
+    <p id="key-gate-status" style="display:none;font-size:14px;color:#55606E;line-height:1.6;margin:0 0 10px;">確認しています…</p>
     <div class="pw-wrap" style="margin:0 0 14px;">
       <input id="key-input" type="password" placeholder="パスワード" autocomplete="current-password" style="width:100%;box-sizing:border-box;font-size:16px;padding:12px;border:1px solid #C9D3DD;border-radius:8px;">
       <button type="button" class="pw-eye" data-target="key-input" aria-label="パスワードを表示する" aria-pressed="false"><svg class="ic-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
@@ -1039,7 +1040,20 @@ const API_BASE = 'https://script.google.com/macros/s/AKfycbzEteSawER3vCpM-9Nojqx
 const KEY_STORE = "luluAdminKey";
 function adminKey(){ try { return localStorage.getItem(KEY_STORE) || ""; } catch(_){ return ""; } }
 function setAdminKey(k){ try { if (k) localStorage.setItem(KEY_STORE, k); else localStorage.removeItem(KEY_STORE); } catch(_){} }
+/* 合言葉の確認中は、入口を開けたまま「確認しています…」を出す。
+   認証が成功するまで管理画面側は一切見せない（2026-12-17 ちらつき修正） */
+let keyGateBusy = false;
+function setKeyGateBusy(busy){
+  keyGateBusy = busy;
+  const inp = document.getElementById("key-input");
+  const btn = document.getElementById("key-open-btn");
+  const st = document.getElementById("key-gate-status");
+  if (inp) inp.disabled = busy;
+  if (btn){ btn.disabled = busy; btn.textContent = busy ? "確認しています…" : "開く"; }
+  if (st) st.style.display = busy ? "block" : "none";
+}
 function showKeyGate(msg){
+  setKeyGateBusy(false);
   const g = document.getElementById("key-gate");
   const m = document.getElementById("key-gate-msg");
   if (msg){ m.textContent = msg; m.style.display = "block"; } else { m.style.display = "none"; }
@@ -1048,12 +1062,13 @@ function showKeyGate(msg){
   inp.value = "";
   setTimeout(()=>{ try { inp.focus(); } catch(_){} }, 60);
 }
-function hideKeyGate(){ document.getElementById("key-gate").style.display = "none"; }
+function hideKeyGate(){ setKeyGateBusy(false); document.getElementById("key-gate").style.display = "none"; }
 function openWithKey(){
+  if (keyGateBusy) return;
   const v = document.getElementById("key-input").value.trim();
   if (!v){ showKeyGate("パスワードを入力してください。"); return; }
   setAdminKey(v);
-  hideKeyGate();
+  setKeyGateBusy(true);
   loadAdmin();
 }
 function backToKeyGate(){
@@ -1169,12 +1184,15 @@ async function loadAdmin(){
       return;
     }
     if (!d || !Array.isArray(d.bookings) || !Array.isArray(d.customers) || !Array.isArray(d.courses)){
+      setKeyGateBusy(false);
       showErrorPopup(POPUP_CONTACT);
       return;
     }
     mapAdminData(d);
+    hideKeyGate();
     renderAdmin();
   } catch(e){
+    setKeyGateBusy(false);
     showErrorPopup(e && e.kind === "badjson" ? POPUP_CONTACT : POPUP_RETRY_LOAD);
   }
 }
@@ -2885,7 +2903,7 @@ document.getElementById("kc-btn").addEventListener("click", ()=>{
     } catch(e){ popupForException(e); }
   });
 });
-if (adminKey()){ loadAdmin(); } else { showKeyGate(""); }
+if (adminKey()){ setKeyGateBusy(true); loadAdmin(); } else { showKeyGate(""); }
 </script>
 </body>
 </html>
