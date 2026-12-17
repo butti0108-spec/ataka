@@ -57,6 +57,15 @@
   .btnrow { display:flex; gap:10px; margin-top:12px; flex-wrap:wrap; }
   .btnrow .btn { flex:1 1 auto; width:auto; margin-top:0; }
   .confirm-box { background:#eceff5; border-radius:8px; padding:12px; margin-top:10px; }
+  /* パスワードの表示切り替え（目のボタン） */
+  .pw-wrap { position:relative; }
+  .pw-wrap > input { padding-right:52px !important; }
+  .pw-eye { position:absolute; right:6px; top:50%; transform:translateY(-50%); width:42px; height:42px; padding:0; display:flex; align-items:center; justify-content:center; background:none; border:none; border-radius:8px; color:#55606c; cursor:pointer; }
+  .pw-eye:active { background:#eef2f6; }
+  .pw-eye svg { width:24px; height:24px; display:block; }
+  .pw-eye .ic-off { display:none; }
+  .pw-eye.shown .ic-on { display:none; }
+  .pw-eye.shown .ic-off { display:block; }
   /* HP編集 */
   .hp-sec { border:2px solid #d6dee6; border-radius:10px; padding:12px 14px; margin-bottom:12px; background:#fff; }
   .hp-sec-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
@@ -178,7 +187,10 @@
     <h2 style="font-size:19px;margin:0 0 8px;">管理画面のパスワード</h2>
     <p style="font-size:14px;line-height:1.7;color:#445;margin:0 0 14px;">この画面はお店専用です。お伝えしてあるパスワードを入力してください。</p>
     <p id="key-gate-msg" style="display:none;font-size:14px;color:#B00020;line-height:1.6;margin:0 0 10px;"></p>
-    <input id="key-input" type="password" placeholder="パスワード" autocomplete="current-password" style="width:100%;box-sizing:border-box;font-size:16px;padding:12px;border:1px solid #C9D3DD;border-radius:8px;margin:0 0 14px;">
+    <div class="pw-wrap" style="margin:0 0 14px;">
+      <input id="key-input" type="password" placeholder="パスワード" autocomplete="current-password" style="width:100%;box-sizing:border-box;font-size:16px;padding:12px;border:1px solid #C9D3DD;border-radius:8px;">
+      <button type="button" class="pw-eye" data-target="key-input" aria-label="パスワードを表示する" aria-pressed="false"><svg class="ic-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
+    </div>
     <button type="button" id="key-open-btn" style="width:100%;background:#1D2C4D;color:#fff;border:none;border-radius:8px;padding:13px;font-size:16px;font-weight:bold;cursor:pointer;">開く</button>
     <p style="font-size:12px;color:#889;line-height:1.6;margin:14px 0 0;">パスワードはこの端末にだけ保存されます。忘れた時は、制作した工房へご連絡ください。</p>
   </div>
@@ -202,9 +214,15 @@
   <div id="key-change" style="display:none;background:#fff;border:1px solid #D8E0E8;border-radius:12px;padding:16px;margin:10px 0;">
     <h3 style="font-size:16px;margin:0 0 10px;">パスワードの変更</h3>
     <label style="display:block;font-size:13px;color:#445;margin:0 0 4px;">今のパスワード</label>
-    <input id="kc-cur" type="password" style="width:100%;box-sizing:border-box;font-size:16px;padding:11px;border:1px solid #C9D3DD;border-radius:8px;margin:0 0 12px;">
+    <div class="pw-wrap" style="margin:0 0 12px;">
+      <input id="kc-cur" type="password" style="width:100%;box-sizing:border-box;font-size:16px;padding:11px;border:1px solid #C9D3DD;border-radius:8px;">
+      <button type="button" class="pw-eye" data-target="kc-cur" aria-label="パスワードを表示する" aria-pressed="false"><svg class="ic-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
+    </div>
     <label style="display:block;font-size:13px;color:#445;margin:0 0 4px;">新しいパスワード（8文字以上）</label>
-    <input id="kc-new" type="password" style="width:100%;box-sizing:border-box;font-size:16px;padding:11px;border:1px solid #C9D3DD;border-radius:8px;margin:0 0 14px;">
+    <div class="pw-wrap" style="margin:0 0 14px;">
+      <input id="kc-new" type="password" style="width:100%;box-sizing:border-box;font-size:16px;padding:11px;border:1px solid #C9D3DD;border-radius:8px;">
+      <button type="button" class="pw-eye" data-target="kc-new" aria-label="パスワードを表示する" aria-pressed="false"><svg class="ic-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
+    </div>
     <button type="button" id="kc-btn" style="background:#1D2C4D;color:#fff;border:none;border-radius:8px;padding:11px 26px;font-size:15px;font-weight:bold;cursor:pointer;">変更する</button>
     <button type="button" id="kc-cancel" style="background:none;border:1px solid #C9D3DD;border-radius:8px;padding:11px 20px;font-size:15px;cursor:pointer;margin-left:8px;">やめる</button>
   </div>
@@ -2806,6 +2824,39 @@ function hpPvFixReverts(prev, next){
 <script>
 document.getElementById("key-open-btn").addEventListener("click", openWithKey);
 document.getElementById("key-input").addEventListener("keydown", (e)=>{ if (e.key === "Enter") openWithKey(); });
+/* パスワードの表示切り替え（目のボタン）：押すたびに見える／隠れるを切り替える */
+document.querySelectorAll(".pw-eye").forEach((btn)=>{
+  btn.addEventListener("click", ()=>{
+    const inp = document.getElementById(btn.getAttribute("data-target"));
+    if (!inp) return;
+    const show = inp.type === "password";
+    inp.type = show ? "text" : "password";
+    btn.classList.toggle("shown", show);
+    btn.setAttribute("aria-pressed", show ? "true" : "false");
+    btn.setAttribute("aria-label", show ? "パスワードを隠す" : "パスワードを表示する");
+    inp.focus();
+  });
+});
+/* パスワード変更の確認ポップアップ（エラーポップアップと同じ体裁。
+   ここで「変更する」を押して初めて、変更のリクエストを送る） */
+function showKeyChangeConfirm(onYes){
+  let ov = document.getElementById("kc-confirm");
+  if (!ov){
+    ov = document.createElement("div");
+    ov.id = "kc-confirm";
+    ov.style.cssText = "position:fixed;inset:0;background:rgba(20,28,45,.5);display:none;align-items:center;justify-content:center;z-index:9999;padding:18px;";
+    ov.innerHTML = '<div style="background:#fff;border-radius:12px;padding:24px 20px;max-width:420px;width:100%;text-align:center;box-shadow:0 10px 32px rgba(0,0,0,.25);">'
+      + '<p style="font-size:16px;line-height:1.7;margin:0 0 18px;">パスワードを本当に変更しますか？<br>変更すると、次回から新しいパスワードで開くようになります。</p>'
+      + '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">'
+      + '<button type="button" id="kc-confirm-yes" style="background:#1D2C4D;color:#fff;border:none;border-radius:8px;padding:12px 26px;font-size:16px;font-weight:bold;cursor:pointer;">変更する</button>'
+      + '<button type="button" id="kc-confirm-no" style="background:none;border:1px solid #C9D3DD;border-radius:8px;padding:12px 26px;font-size:16px;cursor:pointer;">やめる</button>'
+      + '</div></div>';
+    document.body.appendChild(ov);
+  }
+  ov.querySelector("#kc-confirm-yes").onclick = ()=>{ ov.style.display = "none"; onYes(); };
+  ov.querySelector("#kc-confirm-no").onclick = ()=>{ ov.style.display = "none"; };
+  ov.style.display = "flex";
+}
 document.getElementById("kc-open").addEventListener("click", ()=>{
   const p = document.getElementById("key-change");
   const open = p.style.display !== "none";
@@ -2813,23 +2864,26 @@ document.getElementById("kc-open").addEventListener("click", ()=>{
   if (!open) document.getElementById("kc-cur").value = adminKey();
 });
 document.getElementById("kc-cancel").addEventListener("click", ()=>{ document.getElementById("key-change").style.display = "none"; });
-document.getElementById("kc-btn").addEventListener("click", async ()=>{
+document.getElementById("kc-btn").addEventListener("click", ()=>{
   const cur = document.getElementById("kc-cur").value.trim();
   const nw = document.getElementById("kc-new").value.trim();
   if (nw.length < 8){ showErrorPopup("新しいパスワードは8文字以上で決めてください。"); return; }
-  try {
-    const res = await apiPost({ action: "changeAdminKey", newKey: nw }, cur);
-    if (res && res.ok){
-      setAdminKey(nw);
-      document.getElementById("key-change").style.display = "none";
-      document.getElementById("kc-new").value = "";
-      showErrorPopup("パスワードを変更しました。次回から新しいパスワードで開きます。");
-      return;
-    }
-    if (res && res.error === "forbidden"){ backToKeyGate(); return; }
-    if (res && res.error === "key_too_short"){ showErrorPopup("新しいパスワードは8文字以上で決めてください。"); return; }
-    showErrorPopup(POPUP_CONTACT);
-  } catch(e){ popupForException(e); }
+  /* すぐに変更せず、確認ポップアップを1回挟む */
+  showKeyChangeConfirm(async ()=>{
+    try {
+      const res = await apiPost({ action: "changeAdminKey", newKey: nw }, cur);
+      if (res && res.ok){
+        setAdminKey(nw);
+        document.getElementById("key-change").style.display = "none";
+        document.getElementById("kc-new").value = "";
+        showErrorPopup("パスワードを変更しました。次回から新しいパスワードで開きます。");
+        return;
+      }
+      if (res && res.error === "forbidden"){ backToKeyGate(); return; }
+      if (res && res.error === "key_too_short"){ showErrorPopup("新しいパスワードは8文字以上で決めてください。"); return; }
+      showErrorPopup(POPUP_CONTACT);
+    } catch(e){ popupForException(e); }
+  });
 });
 if (adminKey()){ loadAdmin(); } else { showKeyGate(""); }
 </script>
