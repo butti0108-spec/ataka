@@ -258,10 +258,12 @@
     </div>
     <div id="block-time-fields" class="hidden">
       <label class="fl" for="block-start">開始</label>
-      <input class="fi" id="block-start" type="time">
+      <select class="fi" id="block-start"></select>
       <label class="fl" for="block-end">終了</label>
-      <input class="fi" id="block-end" type="time">
+      <select class="fi" id="block-end"></select>
     </div>
+    <label class="fl" for="block-reason">理由（任意）</label>
+    <input class="fi" id="block-reason" type="text" placeholder="例：研修のため">
     <button class="btn" type="button" id="block-confirm-btn" onclick="confirmBlock()">ブロック</button>
     <h2 class="sec">ブロック中の一覧</h2>
     <div id="block-list"></div>
@@ -351,6 +353,7 @@ let ALL_BOOKINGS = [];   /* 台帳から受け取った全期間の予約（カ�
 let CONFIG = null;
 let BLOCKS = [];       /* 時間帯ブロック（mode=admin の blocks） */
 let CLOSED_DATES = []; /* 終日ブロック＝臨時休業日（config.closedDates） */
+let CLOSED_REASONS = {}; /* 終日ブロックの理由（config.closedReasons。日付→理由） */
 let SHOP_SETTINGS = null; /* 営業日・営業時間（mode=admin の shopSettings。未対応の台帳では null） */
 
 /* ================= 共通ユーティリティ ================= */
@@ -426,6 +429,13 @@ function renderDetailBody(){
     html += '<div class="hist"><span class="hd">'+v.date.replace(/-/g,"/")+'</span>　'+visitCourseName(v)
       + (co ? "（"+co.minutes+"分／"+fmtPrice(co.price)+"）" : "")+'</div>';
   });
+  if (cu.cancels && cu.cancels.length){
+    html += '<div style="font-weight:bold;margin:14px 0 4px;">キャンセル履歴</div>';
+    cu.cancels.forEach(c=>{
+      html += '<div class="hist"><span class="hd">'+String(c.date || "").replace(/-/g,"/")+'</span>　'
+        + (c.time ? c.time+'　' : "") + (c.courseName || "") + '</div>';
+    });
+  }
   document.getElementById("detail-body").innerHTML = html;
   renderBookingArea();
   /* 編集フォームには今の値を入れておく（開くたびに最新の値で始める） */
@@ -527,7 +537,9 @@ function renderAdmin(){
   emptyMsg.textContent = "本日はご予約がありません。";
   emptyMsg.style.display = "none";
   box.appendChild(emptyMsg);
+  let shownToday = 0;
   BOOKINGS.slice().sort((a,b)=>a.time<b.time?-1:1).forEach(bk=>{
+    if (bk.status === "キャンセル") return; /* キャンセルは今日の予約に出さない */
     const cu = custById(bk.customerId);
     if (!cu) return;
     const co = courseById(bk.courseId) || { name: bk.courseName || "", minutes: 0, price: bk.price || 0 };
@@ -540,9 +552,9 @@ function renderAdmin(){
       + (bk.optsText ? '<br><span class="last">オプション：'+bk.optsText+"（+"+fmtPrice(bk.optsTotal || 0)+"）</span>" : "");
     b.onclick = ()=>openDetail(cu.id, b, bk.id);
     box.appendChild(b);
-    emptyMsg.style.display = "none";
+    shownToday++;
   });
-  if (!BOOKINGS.length) emptyMsg.style.display = "";
+  emptyMsg.style.display = shownToday ? "none" : "";
   renderCustList(CUSTOMERS);
   renderBlocks();
   renderSettings();
@@ -682,7 +694,7 @@ function minutesOf(t){
   return (p[0] || 0)*60 + (p[1] || 0);
 }
 function bookingsOn(ds){
-  return ALL_BOOKINGS.filter(b=>b.date===ds).slice().sort((a,b)=>a.time<b.time?-1:1);
+  return ALL_BOOKINGS.filter(b=>b.date===ds && b.status !== "キャンセル").slice().sort((a,b)=>a.time<b.time?-1:1);
 }
 /* その日の営業時間 {open, close}。定休日・終日ブロックは null（設定タブの内容と台帳の設定から判定） */
 function calHoursOn(ds){
@@ -1108,6 +1120,9 @@ function mapAdminData(d){
       date: v.date, courseName: v.courseName || "",
       courseId: byName[v.courseName] || "",
       karteId: v.karteId || "", bookingId: v.bookingId || "", memo: v.memo || ""
+    })),
+    cancels: (cu.cancels || []).map(c=>({
+      date: c.date || "", time: c.startTime || c.time || "", courseName: c.courseName || ""
     }))
   }));
   const today = todayStr();
@@ -1122,9 +1137,11 @@ function mapAdminData(d){
   CONFIG = d.config || null;
   SHOP_SETTINGS = d.shopSettings || null;
   BLOCKS = (d.blocks || []).map(b=>({
-    id: b.bookingId, date: b.date, time: b.startTime, endTime: b.endTime || ""
+    id: b.bookingId, date: b.date, time: b.startTime, endTime: b.endTime || "",
+    reason: b.reason || ""
   }));
   CLOSED_DATES = (CONFIG && CONFIG.closedDates) || [];
+  CLOSED_REASONS = (CONFIG && CONFIG.closedReasons) || {};
 }
 async function loadAdmin(){
   try {
@@ -1178,6 +1195,13 @@ async function changeStatus(next){
 function updateTodayBadge(bk){
   const row = document.querySelector('#today-list [data-booking-id="'+bk.id+'"]');
   if (!row) return;
+  if (bk.status === "キャンセル"){
+    row.remove();
+    const list = document.getElementById("today-list");
+    const em = document.getElementById("today-empty");
+    if (em && list && !list.querySelector(".cust")) em.style.display = "";
+    return;
+  }
   const badge = row.querySelector(".bk-badge");
   if (!badge) return;
   badge.textContent = bk.status || "";
@@ -1301,9 +1325,24 @@ function fmtDateShort(ds){
   if (p.length !== 3) return String(ds || "");
   return p[0]+"/"+p[1]+"/"+p[2]+"（"+DOW[new Date(p[0], p[1]-1, p[2]).getDay()]+"）";
 }
+function fillBlockTimeOptions(){
+  ["block-start", "block-end"].forEach(id=>{
+    const sel = document.getElementById(id);
+    if (!sel || sel.options.length) return;
+    for (let m = 0; m < 24*60; m += 10){
+      const o = document.createElement("option");
+      o.value = o.textContent = String(Math.floor(m/60)).padStart(2, "0")+":"+String(m%60).padStart(2, "0");
+      sel.appendChild(o);
+    }
+  });
+  const s = document.getElementById("block-start"), e = document.getElementById("block-end");
+  if (s && !s.value) s.value = "10:00";
+  if (e && !e.value) e.value = "11:00";
+}
 function renderBlocks(){
   const box = document.getElementById("block-list");
   if (!box) return;
+  fillBlockTimeOptions();
   const dateInput = document.getElementById("block-date");
   if (dateInput && !dateInput.value) dateInput.value = todayStr();
   box.innerHTML = "";
@@ -1313,7 +1352,8 @@ function renderBlocks(){
     const row = document.createElement("div");
     row.className = "cust";
     row.style.cursor = "default";
-    row.innerHTML = '<span class="tm">'+fmtDateShort(ds)+'</span>　<span class="nm">終日ブロック</span>';
+    row.innerHTML = '<span class="tm">'+fmtDateShort(ds)+'</span>　<span class="nm">終日ブロック</span>'
+      + (CLOSED_REASONS[ds] ? '<br><span class="last">理由：'+CLOSED_REASONS[ds]+'</span>' : "");
     const btn = document.createElement("button");
     btn.className = "btn sub sm";
     btn.type = "button";
@@ -1329,7 +1369,8 @@ function renderBlocks(){
     const row = document.createElement("div");
     row.className = "cust";
     row.style.cursor = "default";
-    row.innerHTML = '<span class="tm">'+bk.time+"〜"+bk.endTime+'</span>　<span class="nm">'+fmtDateShort(bk.date)+'</span>';
+    row.innerHTML = '<span class="tm">'+bk.time+"〜"+bk.endTime+'</span>　<span class="nm">'+fmtDateShort(bk.date)+'</span>'
+      + (bk.reason ? '<br><span class="last">理由：'+bk.reason+'</span>' : "");
     const btn = document.createElement("button");
     btn.className = "btn sub sm";
     btn.type = "button";
@@ -1358,13 +1399,19 @@ async function addClosedDay(){
   if (blockBusy) return;
   const ds = document.getElementById("block-date").value;
   if (!ds){ showErrorPopup("日付を選んでください。"); return; }
+  const reasonEl = document.getElementById("block-reason");
+  const reason = reasonEl ? reasonEl.value.trim() : "";
   const btn = document.getElementById("block-confirm-btn");
   blockBusy = true;
   if (btn) btn.disabled = true;
   try {
-    const res = await apiPost({ action: "addClosedDate", date: ds });
+    const res = await apiPost({ action: "addClosedDate", date: ds, reason: reason });
     if (res && res.ok){
       CLOSED_DATES = res.closedDates || CLOSED_DATES.concat([ds]);
+      if (res.closedReasons) CLOSED_REASONS = res.closedReasons;
+      else if (reason) CLOSED_REASONS[ds] = reason;
+      else delete CLOSED_REASONS[ds];
+      if (reasonEl) reasonEl.value = "";
       renderBlocks();
       return;
     }
@@ -1384,6 +1431,8 @@ async function removeClosedDay(ds, btn){
     const res = await apiPost({ action: "removeClosedDate", date: ds });
     if (res && res.ok){
       CLOSED_DATES = res.closedDates || CLOSED_DATES.filter(d=>d !== ds);
+      if (res.closedReasons) CLOSED_REASONS = res.closedReasons;
+      else delete CLOSED_REASONS[ds];
       renderBlocks();
       return;
     }
@@ -1403,13 +1452,16 @@ async function addTimeBlock(){
   if (!ds){ showErrorPopup("日付を選んでください。"); return; }
   if (!st || !en){ showErrorPopup("開始と終了の時間を入力してください。"); return; }
   if (en <= st){ showErrorPopup("終了は開始より後の時間にしてください。"); return; }
+  const reasonEl = document.getElementById("block-reason");
+  const reason = reasonEl ? reasonEl.value.trim() : "";
   const btn = document.getElementById("block-confirm-btn");
   blockBusy = true;
   if (btn) btn.disabled = true;
   try {
-    const res = await apiPost({ action: "addBlock", date: ds, time: st, endTime: en });
+    const res = await apiPost({ action: "addBlock", date: ds, time: st, endTime: en, reason: reason });
     if (res && res.ok){
-      if (res.block) BLOCKS.push({ id: res.block.bookingId, date: res.block.date, time: res.block.startTime, endTime: res.block.endTime });
+      if (res.block) BLOCKS.push({ id: res.block.bookingId, date: res.block.date, time: res.block.startTime, endTime: res.block.endTime, reason: res.block.reason != null ? res.block.reason : reason });
+      if (reasonEl) reasonEl.value = "";
       renderBlocks();
       return;
     }
@@ -1707,7 +1759,6 @@ const CONTENT_SEED = {
   "contact-h": "ご相談・お問い合わせ",
   "contact-lead": "ご予約の相談、施術内容についてのご質問は、LINE公式アカウントへお気軽にどうぞ",
   "contact-btn": "LINEで問い合わせる",
-  "contact-id": "LINE公式アカウント： @ulg4697j",
   "link-line": "https://line.me/R/ti/p/@ulg4697j",
   "contact-note": "お返事は、できるだけ早くお返しするよう心がけています。",
   "foot-addr": "〒236-0042 神奈川県横浜市金沢区釜利谷東1-24-8 ルンビニー －つながりの庭－ 1F\n金沢文庫駅徒歩10分／駐車場なし"
@@ -1810,7 +1861,7 @@ const CONTENT_SEED = {
     "badge": "まずはここでお試し",
     "name": "【初めての方にオススメ】感動体験トライアルコース",
     "time": "60分",
-    "price": "¥9,000",
+    "price": "¥10,000",
     "photo": "",
     "thumbText": ""
    },
@@ -1818,7 +1869,7 @@ const CONTENT_SEED = {
     "badge": "",
     "name": "個別症状徹底解決コース",
     "time": "80分",
-    "price": "¥11,000",
+    "price": "¥13,000",
     "photo": "",
     "thumbText": ""
    },
@@ -1826,7 +1877,7 @@ const CONTENT_SEED = {
     "badge": "",
     "name": "プロアスリート コンディショニング体験コース",
     "time": "100分",
-    "price": "¥13,000",
+    "price": "¥16,000",
     "photo": "",
     "thumbText": ""
    },
@@ -1834,7 +1885,7 @@ const CONTENT_SEED = {
     "badge": "",
     "name": "ツライ部分に集中・ポイントケアコース",
     "time": "40分",
-    "price": "¥6,500",
+    "price": "¥7,000",
     "photo": "",
     "thumbText": ""
    },
@@ -1842,7 +1893,7 @@ const CONTENT_SEED = {
     "badge": "",
     "name": "only U-23コース",
     "time": "20分（23歳以下の学生専用・継続の症状のみ対応可能）",
-    "price": "¥3,500",
+    "price": "¥4,000",
     "photo": "",
     "thumbText": "U-23"
    },
@@ -1994,7 +2045,7 @@ const HP_TEXT_LABELS = {
   "blog-h": "見出し", "blog-btn": "ボタンの文字",
   "act-h": "見出し", "act-p1": "文章①", "act-p2": "文章②",
   "contact-h": "見出し", "contact-lead": "案内文", "contact-btn": "LINEボタンの文字",
-  "contact-id": "LINE IDの表示", "contact-note": "お返事についての文章",
+  "contact-note": "お返事についての文章",
   "foot-addr": "住所",
   "link-map": "Googleマップのリンク先", "link-line": "LINEのリンク先", "link-blog": "ブログのリンク先"
 };
@@ -2010,7 +2061,7 @@ const HP_SECTION_TEXTS = {
   access: ["access-h", "access-btn", "link-map"],
   blog: ["blog-h", "blog-btn", "link-blog"],
   activities: ["act-h", "act-p1", "act-p2"],
-  contact: ["contact-h", "contact-lead", "contact-btn", "contact-id", "link-line", "contact-note"],
+  contact: ["contact-h", "contact-lead", "contact-btn", "link-line", "contact-note"],
   footer: ["foot-addr"]
 };
 const HP_SECTION_PHOTOS = {
