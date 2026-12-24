@@ -299,14 +299,14 @@
 
   <!-- ============ ホームページ編集 ============ -->
   <main id="view-hp" class="hidden">
-    <h2 class="sec">ホームページの編集</h2>
-    <p class="note">文章・写真・並び順・色を直して「保存する」を押すと、公開ページ（ホームページ）に反映されます。保存するまでは、公開ページは変わりません。</p>
     <div class="hp-pv-toggle" role="group" aria-label="編集とプレビューの切り替え">
       <button type="button" id="hp-pv-btn-edit" class="hp-pv-tbtn active" onclick="hpPvShow(false)">編集する</button>
       <button type="button" id="hp-pv-btn-preview" class="hp-pv-tbtn" onclick="hpPvShow(true)">プレビューを見る</button>
     </div>
     <div class="hp-layout">
       <div class="hp-form-col">
+        <h2 class="sec">ホームページの編集</h2>
+        <p class="note">文章・写真・並び順・色を直して「保存する」を押すと、公開ページ（ホームページ）に反映されます。保存するまでは、公開ページは変わりません。</p>
         <p class="note" id="hp-status" style="margin-top:6px;">読み込みます…</p>
         <div id="hp-editor" style="margin-top:12px;"></div>
         <button class="btn" type="button" id="hp-save-btn" onclick="saveHpContent()">保存する</button>
